@@ -11,9 +11,9 @@ const json = (p) => JSON.parse(read(p));
 const words = (s) => s.split(/\s+/).filter(Boolean).length;
 
 const SKILLS = ['using-warden', 'warden-bootstrap', 'warden-stage', 'warden-prove', 'warden-doctor', 'warden-waive', 'warden-adapt', 'warden-board', 'warden-baseline'];
-
-
-
+const AGENTS = ['warden-ceo', 'warden-cto', 'warden-security', 'warden-seo', 'warden-support', 'warden-researcher', 'warden-verifier'];
+const ROLES = ['warden-ceo', 'warden-cto', 'warden-security', 'warden-seo', 'warden-support'];
+const COMMANDS = ['warden-bootstrap', 'warden-doctor', 'warden-waive', 'warden-board'];
 
 function frontmatter(text) {
   const m = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
@@ -173,3 +173,48 @@ test('no sheet or skill holds a credential pattern', () => {
   for (const f of files) assert.doesNotMatch(read(f), pat, f);
 });
 
+// ---- phase 6: agents, briefs, commands ----
+
+test('seven agent files whose body equals the brief in the catalog texts', () => {
+  assert.deepEqual(list('agents').sort(), AGENTS.map((a) => `${a}.md`).sort());
+  for (const a of AGENTS) {
+    const { fields, body } = frontmatter(read(`agents/${a}.md`));
+    assert.equal(fields.name, a);
+    assert.ok(fields.description.length < 1024);
+    assert.equal(body.trim(), read(`catalog/texts/briefs/${a}.md`).trim(), `${a} brief matches body`);
+  }
+});
+
+test('role agents: one question, at most five findings, the verdict values, read-only', () => {
+  for (const a of ROLES) {
+    const t = read(`catalog/texts/briefs/${a}.md`);
+    assert.match(t, /\*\*One question:\*\*/, a);
+    assert.match(t, /At most five findings/, a);
+    assert.match(t, /`confirmed`, `concern` or `blocker`/, a);
+    for (const f of ['verdict', 'finding', 'where', 'rule', 'ask']) assert.match(t, new RegExp(`\\| ${f} \\|`), `${a} ${f}`);
+    assert.match(t, /Read-only/, a);
+  }
+});
+
+test('verifier brief: result fields present; carries no checkpoint, evidence or summary (D-31)', () => {
+  const t = read('catalog/texts/briefs/warden-verifier.md');
+  for (const f of ['rule', 'result', 'command', 'exit', 'lines', 'note', 'gotchas']) assert.match(t, new RegExp(`\\| ${f} \\|`), f);
+  assert.match(t, /`pass`, `fail` or `could_not_run`/);
+  assert.doesNotMatch(t, /checkpoint|evidence|summary/i);
+});
+
+test('researcher brief: finding fields and the unknown path; fast model', () => {
+  const t = read('catalog/texts/briefs/warden-researcher.md');
+  for (const f of ['answer', 'findings', 'finding.source', 'finding.page_date', 'finding.read_on', 'finding.quote', 'finding.status']) assert.ok(t.includes(`| ${f} |`), f);
+  assert.equal(frontmatter(read('agents/warden-researcher.md')).fields.model, 'haiku');
+});
+
+test('four commands, each starts its skill and nothing more; waive says its arguments never count as a waiver line', () => {
+  assert.deepEqual(list('commands').sort(), COMMANDS.map((c) => `${c}.md`).sort());
+  for (const c of COMMANDS) {
+    const { fields, body } = frontmatter(read(`commands/${c}.md`));
+    assert.ok(fields.description);
+    assert.ok(body.includes(`Use the \`${c}\` skill now.`), c);
+  }
+  assert.match(read('commands/warden-waive.md'), /never count as the developer's waiver line/);
+});
