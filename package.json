@@ -1,0 +1,25 @@
+{
+  "name": "@theworthcoding/warden",
+  "version": "0.1.0",
+  "description": "Makes an AI coding agent set up a new SaaS with a proven production baseline.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "warden": "bin/warden.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "catalog/"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/theworthcoding/warden.git"
+  }
+}
