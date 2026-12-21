@@ -30,6 +30,10 @@ export const writeJson = (dir, f, v) => {
   writeFileSync(join(dir, '.warden', f), JSON.stringify(v, null, 2));
 };
 export const state = (dir) => readJson(dir, 'state.json');
+export const checkpointStage = (dir) => {
+  const s = state(dir);
+  return { stage: s.current_stage, served_seq: s.stages[s.current_stage].served_seq };
+};
 export function editState(dir, fn) {
   const s = state(dir);
   fn(s);

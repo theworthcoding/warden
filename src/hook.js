@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, relative, isAbsolute, resolve } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { catalog, text } from './catalog.js';
-import { findRepo, Store } from './store.js';
+import { findRepo, Store, LockBusyError, WAIVER_JOURNAL } from './store.js';
 import { readConstitution } from './constitution.js';
 import { allHeaders, matches } from './gotchas.js';
 import * as G from './gate.js';
@@ -14,7 +14,7 @@ const EVENTS = ['session_start', 'prompt', 'pre_tool'];
 const DOUBLE_RUN_MS = 2000;
 const LOCK_WAIT_MS = 1500; // well inside the adapters' five-second hook timeout
 const MAX_START_CHARS = 1500;
-const STATE_FILES = ['.warden/state.json', '.warden/log.jsonl', '.warden/local.json'];
+const STATE_FILES = ['.warden/state.json', '.warden/log.jsonl', '.warden/local.json', `.warden/${WAIVER_JOURNAL}`];
 const BOARD = (p) => p === 'BOARD.md' || p.startsWith('board/');
 const INSTRUCTION_FILES = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md'];
 const WARDEN_TOOLS = ['doctor', 'init', 'state', 'capability_report', 'tier_start', 'stage_next', 'procedure_get', 'rule_list', 'pick_resolve', 'probe_run', 'evidence_record', 'checkpoint_record', 'stage_complete', 'waiver_record', 'rule_reopen', 'owed_update', 'catalog_update', 'gotchas_get'];
@@ -170,8 +170,8 @@ function scopeAllows(scope, p) {
   return false;
 }
 
-export function gates(n, w) {
-  const { con, state } = w;
+function independentGates(n, w) {
+  const { con } = w;
   const extra = con?.secretPaths ?? [];
   const paths = (n.paths ?? []).map((p) => rel(w.root, p, w.cwd));
   // 3.1 secrets
@@ -200,11 +200,15 @@ export function gates(n, w) {
   // 3.3 waive
   if (n.tool_class === 'shell' && WAIVE.test(` ${n.command}`))
     return deny('waive', 'running the waive subcommand', 'it is the developer\'s own attested path; an agent running it would forge the attestation', 'ask the developer to run `warden waive <id> "<reason>"` in their own terminal, or to type `warden waive <id>: <reason>` as a message');
+}
+
+function stageGates(n, w) {
+  const { con, state } = w;
   const live = state?.tier?.status === 'live';
   // 3.4 write scope
   if (n.tool_class === 'write' && live) {
     const scope = catalog().stageByKey.get(state.current_stage)?.write_scope ?? 'repo';
-    const p = paths.find((x) => !scopeAllows(scope, x));
+    const p = (n.paths ?? []).map((x) => rel(w.root, x, w.cwd)).find((x) => !scopeAllows(scope, x));
     if (p) return deny('scope', `writing ${p}`, `the current stage is ${state.current_stage}, whose write scope is ${scope}`, scope === 'none' ? 'only BOARD.md and board/ are writable now; finish the stage (skill warden-stage)' : 'write only the board, warden.md, .warden/evidence/, .warden/gotchas/ and agent instruction files until the stage completes');
   }
   // 3.5 deploy
@@ -325,14 +329,16 @@ function payloadAgent(agent, p) {
 
 function decide(agent, event, payload, root, cwd) {
   const store = new Store(root);
+  const n = normalise(agent, event, payload);
   const con = readConstitution(root);
-  return store.transact((tx) => {
+  const w = { agent, root, cwd, con };
+  const blocked = event === 'pre_tool' ? independentGates(n, w) : undefined;
+  const reply = (tx) => {
     const local = tx.local;
     tx.touchLocal();
     const now = new Date();
     local.session.hook_seen = now.toISOString();
     local.session.hook_agent = agent;
-    const n = normalise(agent, event, payload);
     if (n.tool_class === 'warden') local.session.tool_hook_seen = now.toISOString(); // the liveness waivers read (G.hookActive)
     let state;
     let warning;
@@ -343,9 +349,9 @@ function decide(agent, event, payload, root, cwd) {
       local.hook_error_log = [...(local.hook_error_log ?? []), 'the state file does not parse'].slice(-5);
       warning = 'Warden hook: .warden/state.json does not parse; the stage gates are off until it is repaired (see doctor).';
       if (event !== 'pre_tool') return { decision: 'allow', warning };
-      state = null; // no live tier: the secrets, state and waive gates need none (specs/hooks.md section 8)
+      state = null;
     }
-    const w = { agent, root, cwd, con, state, local };
+    Object.assign(w, { state, local });
     if (event === 'session_start' || event === 'prompt') {
       // The same event of the same native session within two seconds is a double run; another session is not.
       const native = payload.session_id ?? payload.sessionId ?? payload.conversationId ?? '';
@@ -362,14 +368,29 @@ function decide(agent, event, payload, root, cwd) {
       }
       return { decision: 'allow', context: promptReply(n, w, local.session.id) };
     }
-    const d = gates(n, w);
+    const d = blocked ?? stageGates(n, w);
     if (warning) d.warning = warning;
     if (d.decision === 'allow' && n.tool_class === 'write') {
       const r = gotchasReminder(n, w, local.session.id);
       if (r) d.context = [d.context, r].filter(Boolean).join('\n');
     }
     return d;
-  }, { waitMs: LOCK_WAIT_MS });
+  };
+  try {
+    // A decided denial only uses the lock for best-effort diagnostics.
+    return store.transact(reply, { waitMs: blocked ? 0 : LOCK_WAIT_MS });
+  } catch (e) {
+    if (blocked) return blocked;
+    if (!(e instanceof LockBusyError) || event !== 'pre_tool') throw e;
+    const why = 'another Warden process holds the lock needed to check the current stage';
+    const next = 'retry the tool call when the lock clears';
+    const warning = `Warden hook error: ${e.message}`;
+    if (n.tool_class === 'write' && (n.paths ?? []).some((p) => !scopeAllows('none', rel(root, p, cwd))))
+      return { ...deny('scope', 'a write whose scope could not be checked', why, next), warning };
+    if (n.tool_class === 'shell' && isDeploy(n.command, con))
+      return { ...deny('deploy', 'a production deploy whose stage could not be checked', why, next), warning };
+    return { decision: 'allow', warning };
+  }
 }
 
 function readStdin() {

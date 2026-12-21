@@ -1,10 +1,10 @@
 // The local server's tools (specs/mcp-server.md section 7) and the reply envelope (section 6).
-import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync } from 'node:fs';
-import { join, resolve, relative, isAbsolute } from 'node:path';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync, lstatSync } from 'node:fs';
+import { join, resolve, relative, isAbsolute, sep } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { catalog, text, procedure, brief, packageVersion } from './catalog.js';
-import { Store, StateError, findRepo } from './store.js';
-import { readConstitution, constitutionGaps, skeleton, IDENTITY_ROWS, appendWaiverRow, waiverRow } from './constitution.js';
+import { Store, StateError, emptyLocal, findRepo } from './store.js';
+import { readConstitution, constitutionGaps, skeleton, IDENTITY_ROWS, withWaiverRows, waiverRow } from './constitution.js';
 import { runHttp, runDns, runFile } from './probe.js';
 import { KEY_RE, SIGNAL_KINDS, index, loadSheet, merge, render, shippedDir, projectDir } from './gotchas.js';
 import * as G from './gate.js';
@@ -63,19 +63,25 @@ function checkLines(lines, refs, what) {
 function checkRefs(root, refs) {
   if (refs == null) return undefined;
   if (!Array.isArray(refs)) refuse('"refs" must be a list of { path, hash }.');
+  if (!refs.length) return [];
+  const base = join(root, '.warden', 'evidence');
+  const realRoot = realpathSync(root);
+  const extra = readConstitution(root)?.secretPaths;
+  const outside = (from, to) => {
+    const rel = relative(from, to);
+    return rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
+  };
   return refs.map((r) => {
     const p = typeof r === 'string' ? r : r?.path;
     if (typeof p !== 'string') refuse('Each reference needs a "path" inside .warden/evidence/.');
     const abs = resolve(root, p);
-    const outside = (from, to) => {
-      const rel = relative(from, to);
-      return rel.startsWith('..') || isAbsolute(rel);
-    };
-    if (outside(join(root, '.warden', 'evidence'), abs)) refuse(`Reference "${p}" is not inside .warden/evidence/. Save the log there first.`);
+    if (outside(base, abs)) refuse(`Reference "${p}" is not inside .warden/evidence/. Save the log there first.`);
     if (!existsSync(abs)) refuse(`Reference "${p}" does not exist. Save the log there first.`);
-    // A link inside evidence/ may point anywhere: check where it really leads.
+    const realBase = realpathSync(base);
     const real = realpathSync(abs);
-    if (outside(realpathSync(join(root, '.warden', 'evidence')), real)) refuse(`Reference "${p}" is not inside .warden/evidence/: it links to a file outside it. Save the log there first.`);
+    if (outside(realRoot, realBase)) refuse('The .warden/evidence/ directory resolves outside the repository.');
+    if (outside(realRoot, real) || outside(realBase, real)) refuse(`Reference "${p}" is not inside .warden/evidence/: it links to a file outside it. Save the log there first.`);
+    if (G.isSecretPath(relative(root, abs), extra) || G.isSecretPath(relative(realRoot, real), extra)) refuse(`Reference "${p}" is on the secrets list.`);
     const hash = 'sha256:' + createHash('sha256').update(readFileSync(real)).digest('hex');
     if (r?.hash && r.hash !== hash && r.hash !== hash.slice(7)) refuse(`Reference "${p}": the given hash does not match the file.`);
     return { path: relative(root, abs), hash };
@@ -111,7 +117,7 @@ T.doctor = {
       for (const c of caps) lines.push(`- ${c.id}: ${c.label}. Check: ${c.check}`);
       return lines.join('\n');
     }
-    const { state, local, con, stateError } = out.read();
+    const { state, local, con, stateError, logSeq } = out.read();
     const sid = session(ctx);
     lines.push('Checks to run yourself, then report each with `capability_report` (status ok, not_ok or deferred; an unknown result is reported as unknown, never guessed):');
     for (const c of caps) {
@@ -139,8 +145,7 @@ T.doctor = {
         if (added.length) findings.push(`Waiver rows added to warden.md by hand have no effect: ${added.join(', ')}. Waive with \`waiver_record\` or the \`waive\` subcommand.`);
         if (pastConstitution(state)) for (const label of con.missing) findings.push(`warden.md identity row "${label}" is missing or unparsable; tools that need it refuse.`);
       } else if (pastConstitution(state)) findings.push('warden.md is missing.');
-      const logSeq = ctx.store.lastLoggedSeq();
-      if (state.seq !== logSeq && existsSync(ctx.store.logPath)) findings.push(`State sequence ${state.seq} differs from the last logged sequence ${logSeq}: the state files may have been edited outside Warden.`);
+      if (logSeq !== undefined && state.seq !== logSeq) findings.push(`State sequence ${state.seq} differs from the last logged sequence ${logSeq}: the state files may have been edited outside Warden.`);
     }
     const hookSeen = local.session.hook_seen;
     if (!hookSeen) findings.push('The hook shim has never run on this machine. On an adapted agent, repair its hooks (for Codex: trust the plugin hooks); other agents use the AGENTS.md block.');
@@ -287,7 +292,8 @@ T.stage_next = {
     const stage = cat().stageByKey.get(r.key);
     const stages = cat().tiers[0].stages;
     const st = G.statuses(r.state, con);
-    const lines = [`Stage ${stages.indexOf(r.key) + 1} of ${stages.length}: ${r.key}. Write scope: ${stage.write_scope}. Developer stop: ${stage.developer_stop ? 'yes' : 'no'}.`, '', text(stage.instructions) ?? `(instruction text ${stage.instructions} missing)`];
+    const lines = [`Stage ${stages.indexOf(r.key) + 1} of ${stages.length}: ${r.key}. Write scope: ${stage.write_scope}. Developer stop: ${stage.developer_stop ? 'yes' : 'no'}.`,
+      `Serve sequence (served_seq): ${r.state.stages[r.key].served_seq}.`, '', text(stage.instructions) ?? `(instruction text ${stage.instructions} missing)`];
     lines.push('', 'Produces:', ...stage.produces.map((p) => `- ${p}`), '', `Stage report columns: ${stage.reports.join(', ')}.`);
     if (stage.required_files?.length) lines.push(`Required files: ${stage.required_files.join(', ')}.`);
     if (stage.receives.length) {
@@ -350,12 +356,14 @@ T.checkpoint_record = {
   description: "Record the current stage's checkpoint: a summary and the raw lines that prove it.",
   input: {
     stage: { type: 'string', required: true, desc: 'The key of the stage this checkpoint is for: the stage `stage_next` served' },
+    served_seq: { type: 'integer', required: true, desc: 'The serve sequence returned by `stage_next` for this checkpoint' },
     summary: { type: 'string', required: true, desc: 'What was done, in your words' },
     lines: { type: 'array', required: true, items: { type: 'string' }, desc: 'Raw lines that prove the summary: commands, output lines, file and line references. At most 40 lines and 4,000 characters unless refs are given' },
     refs: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, hash: { type: 'string' } }, required: ['path'] }, desc: 'Large logs saved in .warden/evidence/' },
   },
   run(ctx, a) {
     if (typeof a.summary !== 'string' || !a.summary.trim()) refuse('A summary is required.');
+    if (!Number.isSafeInteger(a.served_seq) || a.served_seq < 1) refuse('"served_seq" must be the positive integer returned by `stage_next`.');
     checkLines(a.lines, a.refs, 'checkpoint_record');
     const refs = checkRefs(ctx.root, a.refs);
     return ctx.store.transact((tx) => {
@@ -364,6 +372,8 @@ T.checkpoint_record = {
       const key = s.current_stage;
       if (a.stage !== key) refuse(`Stage ${a.stage} is not the current stage; the current stage is ${key}. A checkpoint records only the current stage: call \`stage_next\` and do it first.`);
       if (s.stages[key]?.status !== 'served') refuse(`Stage ${key} was never served. Call \`stage_next\` and do the stage first.`);
+      if (a.served_seq !== s.stages[key].served_seq)
+        refuse(`Checkpoint for ${key} uses serve sequence ${a.served_seq}. Its latest serve is ${s.stages[key].served_seq}. Work from an older serve is stale. Call \`stage_next\` and review the stage before recording a new checkpoint.`);
       const seq = tx.bump();
       s.stages[key] = { ...s.stages[key], checkpoint_seq: seq, checkpoint: { summary: a.summary, lines: a.lines, ...(refs ? { refs } : {}) } };
       tx.log({ event: 'checkpoint', tool: 'checkpoint_record', ids: [key], note: a.summary.slice(0, 200) });
@@ -534,18 +544,17 @@ export function storeWaivers(tx, root, rules, reason, attested, revisit, tool) {
   checkReason(reason);
   const rows = [];
   const today = new Date().toISOString().slice(0, 10);
-  const hasConstitution = existsSync(join(root, 'warden.md'));
+  const constitutionPath = join(root, 'warden.md');
+  const constitution = lstatSync(constitutionPath, { throwIfNoEntry: false });
+  if (constitution?.isSymbolicLink()) refuse('warden.md is a symbolic link. Replace it with the real file before recording the waiver.');
   for (const r of rules) {
     const seq = tx.bump();
     const prev = tx.state.rules[r.id] ?? {};
     tx.state.rules[r.id] = { ...(prev.evidence ? { evidence: prev.evidence } : {}), status: 'waived', waiver: { reason, attested, seq, ...(revisit ? { revisit } : {}) } };
     tx.log({ event: 'waiver', tool, ids: [r.id], note: `attested ${attested}: ${reason}` });
-    if (hasConstitution) {
-      const w = { rule: r.id, level: r.level.toUpperCase(), reason, date: today, attested, revisit };
-      rows.push(waiverRow(w));
-      tx.after(() => appendWaiverRow(root, w)); // after state is written: the row never runs ahead of the waiver
-    }
+    if (constitution) rows.push(waiverRow({ rule: r.id, level: r.level.toUpperCase(), reason, date: today, attested, revisit }));
   }
+  tx.waiver = { constitution: constitution ? withWaiverRows(readFileSync(constitutionPath, 'utf8'), rows) : undefined };
   return rows;
 }
 
@@ -789,10 +798,17 @@ export async function callTool(ctx, name, args = {}) {
     token,
     fence: (t, src) => G.fence(t, src, token),
     read() {
-      const local = ctx.store ? ctx.store.readLocal() : { capabilities: {}, session: {}, nags: {}, grants: [] };
-      const con = ctx.root ? readConstitution(ctx.root) : null;
+      let local = emptyLocal();
+      let con = null;
+      const read = () => {
+        local = ctx.store.readLocal();
+        con = readConstitution(ctx.root);
+        const state = ctx.store.readState();
+        const logSeq = name === 'doctor' && existsSync(ctx.store.logPath) ? ctx.store.lastLoggedSeq() : undefined;
+        return { state, local, con, logSeq };
+      };
       try {
-        return { state: ctx.store.readState(), local, con };
+        return ctx.store.exists() ? ctx.store.withLock(read) : read();
       } catch (e) {
         if (e instanceof StateError) return { state: { seq: 0, stages: {}, rules: {}, owed: [], could_shown: [] }, local, con, stateError: e.message };
         throw e;

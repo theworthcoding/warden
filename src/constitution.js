@@ -1,6 +1,6 @@
 // Reading `warden.md` (specs/mcp-server.md section 10; PRD.md section 8).
 // The server reads the Identity and Picks tables and appends rows to Waivers; it never rewrites other rows.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { catalog, findOption } from './catalog.js';
 
@@ -208,25 +208,21 @@ const esc = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
 export const waiverRow = (w) => `| ${[w.rule, w.level, w.reason, w.date, w.attested, w.revisit ?? ''].map(esc).join(' | ')} |`;
 
-// Append one row to the Waivers table, creating the section when it is absent. Returns the row.
-export function appendWaiverRow(root, w) {
-  const path = join(root, 'warden.md');
-  const row = waiverRow(w);
-  let md = existsSync(path) ? readFileSync(path, 'utf8') : '';
+// Insert the rendered rows into the Waivers table, creating it when absent.
+export function withWaiverRows(md, rows) {
   const lines = md.split('\n');
   const start = lines.findIndex((l) => /^##\s+waivers\s*$/i.test(l));
   if (start === -1) {
     if (md && !md.endsWith('\n')) md += '\n';
-    md += `\n## Waivers\n\n| ${WAIVER_COLUMNS.join(' | ')} |\n|${'---|'.repeat(WAIVER_COLUMNS.length)}\n${row}\n`;
+    md += `\n## Waivers\n\n| ${WAIVER_COLUMNS.join(' | ')} |\n|${'---|'.repeat(WAIVER_COLUMNS.length)}\n${rows.join('\n')}\n`;
   } else {
     let end = start + 1;
     while (end < lines.length && !/^##\s/.test(lines[end])) end++;
     let lastTable = -1;
     for (let i = start + 1; i < end; i++) if (/^\s*\|/.test(lines[i])) lastTable = i;
-    if (lastTable === -1) lines.splice(start + 1, 0, '', `| ${WAIVER_COLUMNS.join(' | ')} |`, `|${'---|'.repeat(WAIVER_COLUMNS.length)}`, row);
-    else lines.splice(lastTable + 1, 0, row);
+    if (lastTable === -1) lines.splice(start + 1, 0, '', `| ${WAIVER_COLUMNS.join(' | ')} |`, `|${'---|'.repeat(WAIVER_COLUMNS.length)}`, ...rows);
+    else lines.splice(lastTable + 1, 0, ...rows);
     md = lines.join('\n');
   }
-  writeFileSync(path, md);
-  return row;
+  return md;
 }

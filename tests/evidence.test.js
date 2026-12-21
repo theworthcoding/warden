@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BIN, server, state, editState, editLocal, readJson, started, jumpTo, report, writeConstitution, CONSTITUTION } from './helpers.js';
+import { BIN, server, state, editState, editLocal, readJson, started, jumpTo, report, writeConstitution, CONSTITUTION, checkpointStage } from './helpers.js';
 import { runFile } from '../src/probe.js';
 import { Refusal, dueNags } from '../src/gate.js';
 import { catalog } from '../src/catalog.js';
@@ -28,7 +28,7 @@ const PORT = http.address().port;
 after(() => http.close());
 
 const md = () => CONSTITUTION.replace('http://localhost:8080', `http://127.0.0.1:${PORT}`);
-const cp = (s) => s.call('checkpoint_record', { stage: state(s.dir).current_stage, summary: 'done', lines: ['ok'] });
+const cp = (s) => s.call('checkpoint_record', { ...checkpointStage(s.dir), summary: 'done', lines: ['ok'] });
 const SAMPLES = {
   'private key': '-----BEGIN ' + 'RSA PRIVATE KEY-----\nMIIEow',
   'live payment key': 'sk_' + 'live_' + '4eC39HqLyjWDarjtT1zdp7dc',

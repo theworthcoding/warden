@@ -20,18 +20,20 @@ const CREDENTIAL_PATTERNS = [
   ['chat token', /\bxox[abprse]-[0-9A-Za-z-]{10,}/],
   ['chat token', /hooks\.slack\.com\/services\/T[0-9A-Z]+\/B[0-9A-Z]+\/[0-9A-Za-z]+/],
 ];
-// A long opaque value assigned to a name such as key, secret, token or password. A quoted value is read whole
-// (any characters but quotes and spaces) when the name is password-like, so "!x..." counts; for other names
-// only its leading opaque-token characters count, so a key such as "user:1234:profile" stays ordinary text.
-const ASSIGNMENT = /([A-Za-z0-9_.-]*(?:key|secret|token|password|passwd|pwd|credential)s?)["']?\s*[:=]\s*(?:(["'])([^"'\s]{20,})\2|["']?([A-Za-z0-9+/=_.-]{20,}))/gi;
+// Read quoted values whole. For names such as "key", check just the leading opaque token
+// so a key such as "user:1234:profile" stays ordinary text.
+const ASSIGNMENT = /([A-Za-z0-9_.-]*(?:key|secret|token|password|passwd|pwd|credential)s?)["']?\s*[:=]\s*(?:"((?:[^"\\\r\n]|\\[^\r\n])*)"|'((?:[^'\\\r\n]|\\[^\r\n])*)'|([A-Za-z0-9+/=_.-]{20,}))/gi;
 const PASSWORD_NAME = /(?:secret|password|passwd|pwd|credential)s?$/i;
+const ORDINARY_URL = /^[a-z][a-z\d+.-]*:\/\/[^/\s?#@]+(?:[/?#]|$)/i;
 
 // Returns the pattern class of the first credential found in `text`, or null. Never returns the value.
 export function credentialClass(text) {
   if (typeof text !== 'string' || !text) return null;
   for (const [cls, re] of CREDENTIAL_PATTERNS) if (re.test(text)) return cls;
   for (const m of text.matchAll(ASSIGNMENT)) {
-    const v = m[3] != null && !PASSWORD_NAME.test(m[1]) ? /^[A-Za-z0-9+/=_.-]*/.exec(m[3])[0] : m[3] ?? m[4];
+    const value = m[2] ?? m[3] ?? m[4];
+    if (ORDINARY_URL.test(value)) continue;
+    const v = PASSWORD_NAME.test(m[1]) ? value : /^[A-Za-z0-9+/=_.-]*/.exec(value)[0];
     if (v.length < 20) continue;
     if (/^(process\.env|os\.environ|import\.meta|env\.|\$\{|\{\{)/i.test(v)) continue; // a reference or a template, not a value
     if (/^[A-Z0-9_]+$/.test(v)) continue; // an environment variable name, not a value

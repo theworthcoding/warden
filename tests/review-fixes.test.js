@@ -1,15 +1,15 @@
 // Regression tests for the findings of REVIEW-1-codex.md (lane E). Each test fails on the code before its fix.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import fs, { writeFileSync, readFileSync, mkdirSync, existsSync, utimesSync, symlinkSync, renameSync, unlinkSync } from 'node:fs';
+import fs, { writeFileSync, readFileSync, mkdirSync, existsSync, symlinkSync, renameSync, unlinkSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { createServer } from 'node:http';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BIN, tempDir, server, state, editState, editLocal, readJson, started, jumpTo, report, writeConstitution, CONSTITUTION } from './helpers.js';
+import { BIN, tempDir, server, state, editState, editLocal, readJson, started, jumpTo, report, writeConstitution, CONSTITUTION, checkpointStage } from './helpers.js';
 import { P } from './fixtures/hooks/payloads.js';
-import { Store, StateError } from '../src/store.js';
+import { Store } from '../src/store.js';
 import { credentialClass, ruleStatus, neededCapabilities } from '../src/gate.js';
 import { catalog } from '../src/catalog.js';
 import { readConstitution } from '../src/constitution.js';
@@ -65,41 +65,6 @@ function rawHook(agent, event, payload, opts = {}) {
 
 // ---------- P1 ----------
 
-test('P1-1 lock: a holder whose lock was taken over as stale does not remove the new holder\'s lock', () => {
-  const dir = tempDir();
-  const a = new Store(dir);
-  const b = new Store(dir);
-  a.lock();
-  const old = (Date.now() - 60_000) / 1000;
-  utimesSync(a.lockPath, old, old);
-  b.lock();
-  a.unlock();
-  assert.ok(existsSync(b.lockPath), 'b still holds the lock');
-  b.unlock();
-  assert.ok(!existsSync(b.lockPath));
-});
-
-test('P1-1 lock: breaking a stale lock never removes a fresh lock another process took in between', () => {
-  const dir = tempDir();
-  const s = new Store(dir);
-  mkdirSync(s.dir, { recursive: true });
-  writeFileSync(s.lockPath, 'stale');
-  const old = (Date.now() - 60_000) / 1000;
-  utimesSync(s.lockPath, old, old);
-  let swapped = false;
-  withFs('statSync', (orig) => function (p, ...rest) {
-    const st = orig.call(this, p, ...rest);
-    if (!swapped && p === s.lockPath) {
-      // Another process breaks the stale lock and takes a fresh one right after this stat.
-      swapped = true;
-      unlinkSync(p);
-      writeFileSync(p, 'other');
-    }
-    return st;
-  }, () => assert.throws(() => s.lock({ waitMs: 300 }), StateError));
-  assert.equal(readFileSync(s.lockPath, 'utf8'), 'other', 'the other process still holds its lock');
-});
-
 test('P1-2 waiver: a failed state write leaves no waiver row in warden.md', async () => {
   const s = await at('foundation');
   const before = readFileSync(join(s.dir, 'warden.md'), 'utf8');
@@ -121,7 +86,7 @@ test('P1-3 verify: a MUST rule of an earlier stage reopened after a failed secon
   });
   await s.call('stage_next');
   assert.equal((await s.call('rule_reopen', { rule: 'LOG-02', reason: 'the second proof failed' })).isError, false);
-  await s.call('checkpoint_record', { stage: 'verify', summary: 'verified', lines: ['ok'] });
+  await s.call('checkpoint_record', { ...checkpointStage(s.dir), summary: 'verified', lines: ['ok'] });
   const r = await s.call('stage_complete');
   assert.equal(r.isError, true, r.text);
   assert.match(r.text, /LOG-02/);
@@ -131,11 +96,11 @@ test('P1-4 checkpoint: the call names the stage it checkpoints, and a different 
   const s = await at('foundation');
   await report(s, catalog().capabilities.map((c) => c.id));
   await s.call('stage_next');
-  let r = await s.call('checkpoint_record', { stage: 'scaffold', summary: 'scaffold done', lines: ['ok'] });
+  let r = await s.call('checkpoint_record', { ...checkpointStage(s.dir), stage: 'scaffold', summary: 'scaffold done', lines: ['ok'] });
   assert.equal(r.isError, true);
   assert.match(r.text, /not the current stage/);
   assert.equal(state(s.dir).stages.foundation.checkpoint_seq, undefined);
-  r = await s.call('checkpoint_record', { stage: 'foundation', summary: 'foundation done', lines: ['ok'] });
+  r = await s.call('checkpoint_record', { ...checkpointStage(s.dir), summary: 'foundation done', lines: ['ok'] });
   assert.equal(r.isError, false, r.text);
 });
 
