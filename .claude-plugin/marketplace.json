@@ -9,7 +9,7 @@
     {
       "name": "warden",
       "source": "./",
-      "description": "Makes an AI coding agent set up a new SaaS with a proven production baseline.",
+      "description": "Your production cofounder for solopreneurs: makes your AI coding agent set up a new SaaS with a proven production baseline.",
       "homepage": "https://github.com/theworthcoding/warden",
       "license": "MIT"
     }

@@ -1,7 +1,7 @@
 {
   "name": "warden",
   "version": "1.0.0",
-  "description": "Makes an AI coding agent set up a new SaaS with a proven production baseline.",
+  "description": "Your production cofounder for solopreneurs: makes your AI coding agent set up a new SaaS with a proven production baseline.",
   "author": {
     "name": "theworthcoding",
     "url": "https://github.com/theworthcoding"
@@ -13,6 +13,9 @@
     "saas",
     "production",
     "baseline",
-    "guardrails"
+    "guardrails",
+    "solopreneur",
+    "indie-hacker",
+    "founder"
   ]
 }

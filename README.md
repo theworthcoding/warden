@@ -1,5 +1,7 @@
 # Warden
 
+**Your production cofounder, for solopreneurs shipping a SaaS.**
+
 Warden guides your coding agent through setting up a new SaaS. It helps you choose services, identifies the accounts you need, and checks the production baseline before feature work. It records evidence for each verified rule and requires a written waiver to proceed past an unmet requirement.
 
 ## Install

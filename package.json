@@ -1,7 +1,7 @@
 {
   "name": "@theworthcoding/warden",
   "version": "1.0.0",
-  "description": "Makes an AI coding agent set up a new SaaS with a proven production baseline.",
+  "description": "Your production cofounder for solopreneurs: makes your AI coding agent set up a new SaaS with a proven production baseline.",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -25,5 +25,18 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/theworthcoding/warden.git"
-  }
+  },
+  "keywords": [
+    "saas",
+    "production",
+    "baseline",
+    "guardrails",
+    "mcp",
+    "skills",
+    "solopreneur",
+    "indie-hacker",
+    "founder",
+    "claude-code",
+    "codex"
+  ]
 }
