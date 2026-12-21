@@ -1,0 +1,20 @@
+{
+  "name": "warden",
+  "interface": {
+    "displayName": "Warden"
+  },
+  "plugins": [
+    {
+      "name": "warden",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

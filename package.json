@@ -10,7 +10,11 @@
   "files": [
     "bin/",
     "src/",
-    "catalog/"
+    "catalog/",
+    "skills/",
+    "gotchas/",
+    "agents/",
+    "commands/"
   ],
   "engines": {
     "node": ">=20"
