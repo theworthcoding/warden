@@ -300,11 +300,38 @@ test('double run: session start twice counts once; the same prompt twice stores 
     assert.ok(first.context.length > 0);
     assert.deepEqual(second.out, {}, a);
     const line = P[a].prompt(dir, 'warden waive SEC-05: the app serves an API only');
-    hook(a, 'prompt', line);
-    hook(a, 'prompt', line);
+    assert.match(hook(a, 'prompt', line).context, /A grant exists/, a);
+    assert.deepEqual(hook(a, 'prompt', line).out, {}, `${a}: the second prompt run injects nothing`);
     assert.equal(readJson(dir, 'local.json').grants.length, 1, a);
     assert.equal(hook(a, 'pre_tool', P[a].read(dir, '.env')).decision, 'deny', a);
     assert.equal(hook(a, 'pre_tool', P[a].read(dir, '.env')).decision, 'deny', a);
+  }
+});
+
+// Codex and Copilot may run the root registration (hook antigravity ...) as well as their own, in either order.
+test('double run across registrations: the root and native hooks, in both orders, give the session text once in the agent\'s own format', async () => {
+  const root = (payload, event) => {
+    const r = spawnSync(process.execPath, [BIN, 'hook', 'antigravity', event], { input: JSON.stringify(payload), encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  for (const a of ['codex', 'copilot']) {
+    for (const rootFirst of [true, false]) {
+      const dir = await project('foundation');
+      const n0 = readJson(dir, 'local.json').session.count;
+      const runs = [() => root(P[a].session_start(dir), 'session_start'), () => hook(a, 'session_start', P[a].session_start(dir)).out];
+      const [first, second] = (rootFirst ? runs : runs.reverse()).map((f) => f());
+      valid(a, 'session_start', first);
+      assert.match(contextOf(a, first), /^Warden \(plugin\) says:/, `${a}, root first: ${rootFirst}`);
+      assert.deepEqual(second, {}, `${a}, root first: ${rootFirst}`);
+      assert.equal(readJson(dir, 'local.json').session.count, n0 + 1, `${a}, root first: ${rootFirst}`);
+      const line = P[a].prompt(dir, 'warden waive SEC-05: the app serves an API only');
+      const p1 = rootFirst ? root(line, 'prompt') : hook(a, 'prompt', line).out;
+      const p2 = rootFirst ? hook(a, 'prompt', line).out : root(line, 'prompt');
+      assert.match(contextOf(a, p1), /A grant exists/, `${a} prompt, root first: ${rootFirst}`);
+      assert.deepEqual(p2, {}, `${a} prompt, root first: ${rootFirst}`);
+      assert.equal(readJson(dir, 'local.json').grants.length, 1);
+    }
   }
 });
 
@@ -327,24 +354,17 @@ test('the prompt line carries the position and at most one nag not shown in this
   assert.ok((d.context.match(/^Due: /gm) ?? []).length <= 1);
 });
 
-// mcp-server.md test 12 (S-12). Each hook run is paired with a bare `node` start, so a load spike on a busy
-// machine (other test files run in parallel) cancels out: the measure is the hook's time with node's best start.
+// mcp-server.md test 12 (S-12): the raw time of each run, after a warm-up so the disk is warm.
 test('the hook subcommand, started with node, answers in under 300 milliseconds (95 percent of 50 runs)', async () => {
   const dir = await project('foundation');
-  const ms = (f) => {
+  const input = JSON.stringify(P.claude.write(dir, 'src/a.js', 'x'));
+  const once = () => {
     const t = process.hrtime.bigint();
-    f();
+    assert.equal(spawnSync(process.execPath, [BIN, 'hook', 'claude', 'pre_tool'], { input, encoding: 'utf8' }).status, 0);
     return Number(process.hrtime.bigint() - t) / 1e6;
   };
-  const hookRuns = [];
-  const bare = [];
-  for (let i = 0; i < 50; i++) {
-    bare.push(ms(() => spawnSync(process.execPath, ['-e', '0'])));
-    hookRuns.push(ms(() => assert.equal(spawnSync(process.execPath, [BIN, 'hook', 'claude', 'pre_tool'], { input: JSON.stringify(P.claude.write(dir, 'src/a.js', 'x')), encoding: 'utf8' }).status, 0)));
-  }
-  const floor = Math.min(...bare);
-  const adjusted = hookRuns.map((t, i) => t - bare[i] + floor).sort((a, b) => a - b);
-  const p95 = adjusted[Math.ceil(adjusted.length * 0.95) - 1];
-  const raw = [...hookRuns].sort((a, b) => a - b)[47];
-  assert.ok(p95 < 300, `p95 ${p95.toFixed(0)} ms (raw p95 ${raw.toFixed(0)} ms, bare node floor ${floor.toFixed(0)} ms)`);
+  for (let i = 0; i < 3; i++) once();
+  const runs = Array.from({ length: 50 }, () => once()).sort((a, b) => a - b);
+  const p95 = runs[Math.ceil(runs.length * 0.95) - 1];
+  assert.ok(p95 < 300, `raw p95 ${p95.toFixed(0)} ms`);
 });
