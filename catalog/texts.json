@@ -10,5 +10,6 @@
   "stage/surface": "texts/stages/surface.md",
   "stage/operate": "texts/stages/operate.md",
   "stage/verify": "texts/stages/verify.md",
-  "stage/handoff": "texts/stages/handoff.md"
+  "stage/handoff": "texts/stages/handoff.md",
+  "using-warden/short": "texts/using-warden/short.md"
 }
