@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { BIN, repo, server, tempDir, state, editState, started, jumpTo, report, writeConstitution } from './helpers.js';
 import { catalog } from '../src/catalog.js';
 
-const EXPECTED_TOOLS = ['doctor', 'init', 'state', 'capability_report', 'tier_start', 'stage_next', 'procedure_get', 'rule_list', 'pick_resolve', 'checkpoint_record', 'stage_complete'];
+const EXPECTED_TOOLS = ['doctor', 'init', 'state', 'capability_report', 'tier_start', 'stage_next', 'procedure_get', 'rule_list', 'pick_resolve', 'checkpoint_record', 'stage_complete', 'probe_run', 'evidence_record', 'waiver_record', 'rule_reopen', 'owed_update', 'catalog_update', 'gotchas_get'];
 const cp = (s, summary = 'did the stage') => s.call('checkpoint_record', { summary, lines: ['$ true', 'exit 0'] });
 
 function mcpSession(cwd, messages) {
@@ -16,7 +16,7 @@ function mcpSession(cwd, messages) {
   return r.stdout.trim().split('\n').map((l) => JSON.parse(l));
 }
 
-test('a server started in a git repository lists exactly the tools of this phase', () => {
+test('a server started in a git repository lists exactly the eighteen tools', () => {
   const out = mcpSession(repo(), [
     { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '0' } } },
     { jsonrpc: '2.0', method: 'notifications/initialized' },

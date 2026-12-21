@@ -314,9 +314,11 @@
           "resend"
         ],
         "dns": {
-          "send_subdomain": "send",
+          "spf_name": "send.{domain}",
           "spf_include": "include:amazonses.com",
-          "dkim_selector": "resend"
+          "dkim_names": [
+            "resend._domainkey.{domain}"
+          ]
         },
         "flags": {
           "sends_webhooks": true,
@@ -340,9 +342,9 @@
           "amazon-ses"
         ],
         "dns": {
-          "send_subdomain": null,
+          "spf_name": null,
           "spf_include": "include:amazonses.com",
-          "dkim_selector": null
+          "dkim_names": null
         },
         "flags": {
           "sends_webhooks": true,

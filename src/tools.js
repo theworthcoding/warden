@@ -4,7 +4,9 @@ import { join, resolve, relative, isAbsolute } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { catalog, text, procedure, brief, packageVersion } from './catalog.js';
 import { Store, StateError, findRepo } from './store.js';
-import { readConstitution, constitutionGaps, skeleton, IDENTITY_ROWS } from './constitution.js';
+import { readConstitution, constitutionGaps, skeleton, IDENTITY_ROWS, appendWaiverRow } from './constitution.js';
+import { runHttp, runDns, runFile } from './probe.js';
+import { KEY_RE, SIGNAL_KINDS, index, loadSheet, merge, render, shippedDir, projectDir } from './gotchas.js';
 import * as G from './gate.js';
 import { pickResolve, PICK_INPUTS } from './picks.js';
 
@@ -404,6 +406,329 @@ T.stage_complete = {
       if (could.length) lines.push('', 'COULD rules worth knowing about (shown once):', ...could.map((r) => `- ${r.id} ${r.title}: ${r.intent}`));
       return lines.join('\n');
     });
+  },
+};
+
+// ---------- evidence, waivers, owed list, catalog updates, gotchas (phase 3) ----------
+
+function ruleOrRefuse(id) {
+  const r = cat().ruleById.get(id);
+  if (!r) refuse(`Rule "${id}" is not in the catalog. List rules with \`rule_list\`.`);
+  return r;
+}
+
+function requireServed(state, rule) {
+  const st = state.stages?.[rule.stage]?.status;
+  if (st !== 'served' && st !== 'complete') refuse(`Rule ${rule.id} falls due in stage ${rule.stage}, which has not been served. Work the stages in order with \`stage_next\`.`);
+}
+
+// Store accepted evidence. In the verify stage, a second proof of a proven rule sets reverified_seq
+// and keeps the first evidence (specs/mcp-server.md section 8.3).
+function storeEvidence(tx, con, rule, ev, tool) {
+  const s = tx.state;
+  const rec = (s.rules[rule.id] ??= { status: 'open' });
+  const before = G.ruleStatus(rule, rec, con);
+  const seq = tx.bump();
+  if (s.tier?.status === 'live' && s.current_stage === 'verify' && before === 'proven') {
+    rec.evidence.reverified_seq = seq;
+    tx.log({ event: 'reverified', tool, ids: [rule.id], note: ev.lines.slice(0, 3).join(' | ').slice(0, 300) });
+    return `Rule ${rule.id} proven again (second proof at sequence ${seq}); the first evidence is kept.`;
+  }
+  s.rules[rule.id] = { status: 'proven', evidence: { ...ev, seq, at: new Date().toISOString() } };
+  tx.log({ event: 'evidence', tool, ids: [rule.id], note: [ev.command, ...ev.lines.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 300) });
+  return `Rule ${rule.id} is now proven (evidence by ${ev.by}, sequence ${seq}).`;
+}
+
+T.probe_run = {
+  description: "Run a rule's probe (http, dns or file) and record the result. On pass the rule is proven with evidence by the server.",
+  input: {
+    rule: { type: 'string', required: true, desc: 'Rule id whose proof kind is probe' },
+    base: { type: 'string', desc: 'For http probes: local, production, or a URL on an allowed host. Default: local where the rule allows it' },
+    name: { type: 'string', desc: 'For dns probes: the sending domain (the production domain, a subdomain or its parent)' },
+    values: { type: 'object', desc: 'For dns probes: values the email pick does not list, for example { "dkim_names": ["s1._domainkey.{domain}"] }' },
+  },
+  async run(ctx, a, out) {
+    const rule = ruleOrRefuse(a.rule);
+    if (rule.proof.kind !== 'probe') refuse(`Rule ${rule.id} is proven by ${rule.proof.kind}, not by a probe. Record its evidence with \`evidence_record\`.`);
+    const { state, con, stateError } = out.read();
+    if (stateError) refuse(stateError);
+    requireServed(state, rule);
+    const p = rule.proof.probe;
+    let result;
+    if (p.type === 'http') {
+      if (a.name || a.values) refuse('"name" and "values" apply to dns probes only.');
+      result = await runHttp(p, con, a.base);
+    } else if (p.type === 'dns') result = await runDns(p, con, a.name, a.values ?? {});
+    else result = runFile(p, ctx.root, con?.secretPaths ?? []);
+    return ctx.store.transact((tx) => {
+      if (!result.pass) {
+        tx.log({ event: 'probe_failed', tool: 'probe_run', ids: [rule.id], note: result.lines.slice(0, 3).join(' | ').slice(0, 300) });
+        return [`Probe for ${rule.id} FAILED. Expected: ${rule.proof.expect}.`, `Request: ${result.request}`, out.fence(result.lines.join('\n'), 'probe response')].join('\n');
+      }
+      const msg = storeEvidence(tx, con, rule, { kind: 'probe', by: 'server', command: result.request, lines: result.lines.slice(0, LINE_CAP) }, 'probe_run');
+      return [`Probe for ${rule.id} passed.`, msg, `Request: ${result.request}`, out.fence(result.lines.join('\n'), 'probe response')].join('\n');
+    });
+  },
+};
+
+T.evidence_record = {
+  description: 'Record agent-run (command, vendor) or developer-attested (attest) evidence for a rule.',
+  input: {
+    rule: { type: 'string', required: true, desc: 'Rule id' },
+    command: { type: 'string', desc: 'The exact command or tool call that was run (command and vendor proofs)' },
+    exit: { type: 'integer', desc: 'The exit code (command proofs)' },
+    lines: { type: 'array', required: true, items: { type: 'string' }, desc: 'The output lines that matter: at most 40 lines and 4,000 characters unless a log reference is given' },
+    log: { type: 'string', desc: 'Path of the full log inside .warden/evidence/' },
+    question: { type: 'string', desc: 'For attest proofs: the question asked to the developer, word for word' },
+    answer: { type: 'string', desc: "For attest proofs: the developer's answer" },
+  },
+  run(ctx, a) {
+    const rule = ruleOrRefuse(a.rule);
+    const kind = rule.proof.kind;
+    if (kind === 'probe') refuse(`Rule ${rule.id} is proven by a probe the server runs. Call \`probe_run\` with ${rule.id}.`);
+    checkLines(a.lines, a.log ? [a.log] : null, 'evidence_record');
+    const refs = checkRefs(ctx.root, a.log ? [a.log] : null);
+    const ev = { kind, lines: a.lines, ...(refs ? { ref: refs[0] } : {}) };
+    if (kind === 'command') {
+      if (!a.command) refuse(`A command proof needs "command": the exact command that was run. Expected: ${rule.proof.expect}.`);
+      if (!Number.isInteger(a.exit)) refuse('A command proof needs "exit": the exit code.');
+      if (a.exit !== 0) refuse(`Exit code ${a.exit} contradicts the proof "${rule.proof.expect}", which needs the command to succeed. Fix the cause and run it again; the rule stays open.`);
+      Object.assign(ev, { by: 'agent', command: a.command, exit: a.exit });
+    } else if (kind === 'vendor') {
+      if (!a.command) refuse(`A vendor proof needs "command": the vendor command line call, MCP tool call or API request that returned the lines. Expected: ${rule.proof.expect}.`);
+      Object.assign(ev, { by: 'agent', command: a.command, ...(Number.isInteger(a.exit) ? { exit: a.exit } : {}) });
+    } else {
+      if (!a.question) refuse('An attest proof needs "question": the question asked to the developer through the question interface, word for word.');
+      if (!/^\s*yes\b/i.test(a.answer ?? '')) refuse(`An attest proof needs the developer's yes. ${a.answer ? 'The answer was not a yes; the rule stays open.' : 'Ask the question and pass the answer.'}`);
+      Object.assign(ev, { by: 'developer', command: `asked: ${a.question}`, answer: a.answer });
+    }
+    const con = readConstitution(ctx.root);
+    return ctx.store.transact((tx) => {
+      requireServed(tx.state, rule);
+      return storeEvidence(tx, con, rule, ev, 'evidence_record');
+    });
+  },
+};
+
+// Store a waiver on each rule (shared with the `waive` subcommand). Returns the rows appended to warden.md.
+export function storeWaivers(tx, root, rules, reason, attested, revisit, tool) {
+  const rows = [];
+  const today = new Date().toISOString().slice(0, 10);
+  const hasConstitution = existsSync(join(root, 'warden.md'));
+  for (const r of rules) {
+    const seq = tx.bump();
+    const prev = tx.state.rules[r.id] ?? {};
+    tx.state.rules[r.id] = { ...(prev.evidence ? { evidence: prev.evidence } : {}), status: 'waived', waiver: { reason, attested, seq, ...(revisit ? { revisit } : {}) } };
+    tx.log({ event: 'waiver', tool, ids: [r.id], note: `attested ${attested}: ${reason}` });
+    if (hasConstitution) rows.push(appendWaiverRow(root, { rule: r.id, level: r.level.toUpperCase(), reason, date: today, attested, revisit }));
+  }
+  return rows;
+}
+
+export function checkReason(reason) {
+  if (typeof reason !== 'string' || reason.trim().length < 15 || reason.trim().split(/\s+/).length < 3)
+    refuse('A waiver needs a written reason of at least 15 characters and three words, in the developer\'s words.');
+}
+
+export function waiverTargets(target) {
+  const rule = cat().ruleById.get(target);
+  if (rule) return [rule];
+  const domain = cat().domains.find((d) => d.key === target);
+  if (domain) return cat().rules.filter((r) => r.domain === domain.key);
+  refuse(`"${target}" is neither a rule id nor a domain key. Domains: ${cat().domains.map((d) => d.key).join(', ')}.`);
+}
+
+const GRANT_TTL_MS = 24 * 3600_000;
+
+T.waiver_record = {
+  description: 'Waive a rule or a whole domain with the developer\'s written reason. A MUST waiver needs the developer\'s typed `warden waive` line or the terminal `waive` subcommand.',
+  input: {
+    target: { type: 'string', required: true, desc: 'Rule id or domain key' },
+    reason: { type: 'string', required: true, desc: "The developer's reason; a captured grant's reason replaces it" },
+    revisit: { type: 'string', desc: 'Optional date (YYYY-MM-DD) when the waiver comes back as a nag' },
+  },
+  run(ctx, a, out) {
+    checkReason(a.reason);
+    if (a.revisit && !/^\d{4}-\d{2}-\d{2}$/.test(a.revisit)) refuse('"revisit" must be a date written YYYY-MM-DD.');
+    const rules = waiverTargets(a.target);
+    return ctx.store.transact((tx) => {
+      const now = Date.now();
+      const grants = tx.local.grants ?? [];
+      const live = grants.filter((g) => now - Date.parse(g.at) < GRANT_TTL_MS);
+      const grant = live.find((g) => g.target === a.target);
+      if (live.length !== grants.length) {
+        tx.local.grants = live;
+        tx.touchLocal();
+      }
+      let reason = a.reason;
+      let attested = 'no';
+      if (grant) {
+        reason = grant.reason;
+        attested = 'hook';
+        tx.local.grants = live.filter((g) => g !== grant);
+        tx.touchLocal();
+      } else if (rules.some((r) => r.level === 'must') && G.hookActive(tx.local)) {
+        const musts = rules.filter((r) => r.level === 'must').map((r) => r.id);
+        refuse(`${musts.join(', ')} ${musts.length > 1 ? 'are MUST rules' : 'is a MUST rule'}, and only the developer waives a MUST rule. Ask the developer to do one of these:\n` +
+          `- type this line as their own message: warden waive ${a.target}: <their reason>\n` +
+          `- or run in their own terminal: warden waive ${a.target} "<their reason>"\n` +
+          'Then call `waiver_record` again.');
+      }
+      const rows = storeWaivers(tx, ctx.root, rules, reason, attested, a.revisit, 'waiver_record');
+      const lines = [`Waived ${rules.map((r) => r.id).join(', ')} (attested: ${attested}). Reason: ${out.fence(reason, 'waiver reason')}`];
+      if (attested === 'no' && rules.some((r) => r.level === 'must')) lines.push('No hook is active, so this MUST waiver is unattested: `doctor` lists it every session until the developer confirms it with the `waive` subcommand in their own terminal.');
+      if (rows.length) lines.push('', 'Rows appended to the Waivers table in warden.md:', ...rows);
+      return lines.join('\n');
+    });
+  },
+};
+
+T.rule_reopen = {
+  description: 'Put a rule back to open, clearing its evidence or waiver.',
+  input: { rule: { type: 'string', required: true, desc: 'Rule id' }, reason: { type: 'string', required: true, desc: 'Why it is reopened, for example a failed second proof' } },
+  run(ctx, a) {
+    const rule = ruleOrRefuse(a.rule);
+    const con = readConstitution(ctx.root);
+    return ctx.store.transact((tx) => {
+      const st = G.ruleStatus(rule, tx.state.rules[rule.id], con);
+      if (st === 'open') refuse(`Rule ${rule.id} is open already.`);
+      if (st === 'not_applicable') refuse(`Rule ${rule.id} is not applicable to this project, so it cannot be reopened.`);
+      tx.bump();
+      tx.state.rules[rule.id] = { status: 'open' };
+      tx.log({ event: 'reopen', tool: 'rule_reopen', ids: [rule.id], note: a.reason.slice(0, 300) });
+      return `Rule ${rule.id} is open again (was ${st}).`;
+    });
+  },
+};
+
+T.owed_update = {
+  description: 'Add an owed item, or mark one done with the lines that show it.',
+  input: {
+    action: { type: 'string', required: true, enum: ['add', 'done'], desc: 'add or done' },
+    text: { type: 'string', desc: 'For add: what is owed, one line' },
+    who: { type: 'string', enum: ['developer', 'agent'], desc: 'For add: developer or agent' },
+    rule: { type: 'string', desc: 'For add: the rule it comes from' },
+    trigger: { type: 'string', desc: 'For add: when it becomes due, for example "first paying customer"' },
+    id: { type: 'string', desc: 'For done: the item id' },
+    evidence: { type: 'array', items: { type: 'string' }, desc: 'For done: the lines that show it was done' },
+  },
+  run(ctx, a, out) {
+    if (a.action !== 'add' && a.action !== 'done') refuse('"action" must be add or done.');
+    const list = ctx.store.transact((tx) => {
+      const s = tx.state;
+      if (a.action === 'add') {
+        if (!a.text) refuse('An owed item needs "text": what is owed, in one line.');
+        if (!['developer', 'agent'].includes(a.who)) refuse('An owed item needs "who": developer or agent.');
+        if (a.rule) ruleOrRefuse(a.rule);
+        const n = Math.max(0, ...s.owed.map((o) => Number(/\d+$/.exec(o.id)?.[0] ?? 0))) + 1;
+        tx.bump();
+        s.owed.push({ id: `O-${n}`, text: a.text, who: a.who, ...(a.rule ? { rule: a.rule } : {}), ...(a.trigger ? { trigger: a.trigger } : {}), status: 'owed' });
+        tx.log({ event: 'owed_add', tool: 'owed_update', ids: [`O-${n}`], note: a.text.slice(0, 300) });
+      } else {
+        const item = s.owed.find((o) => o.id === a.id);
+        if (!item) refuse(`No owed item "${a.id}". Items: ${s.owed.map((o) => o.id).join(', ') || 'none'}.`);
+        if (!Array.isArray(a.evidence) || !a.evidence.length) refuse('Marking an item done needs "evidence": the lines that show it was done.');
+        checkLines(a.evidence, null, 'owed_update');
+        tx.bump();
+        Object.assign(item, { status: 'done', evidence: a.evidence });
+        tx.log({ event: 'owed_done', tool: 'owed_update', ids: [item.id], note: a.evidence[0].slice(0, 300) });
+      }
+      return structuredClone(s.owed);
+    });
+    return ['Owed list:', ...(list.length ? list.map((o) => `- ${o.id} [${o.status}] (${o.who}${o.rule ? `, ${o.rule}` : ''}${o.trigger ? `, when: ${o.trigger}` : ''}): ${out.fence(o.text, 'the owed list')}`) : ['- empty'])].join('\n');
+  },
+};
+
+const semver = (v) => String(v).split('.').map(Number);
+const newer = (a, b) => {
+  const [x, y] = [semver(a), semver(b)];
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+  return false;
+};
+
+function catalogDiff(state) {
+  const adopted = state.catalog_version;
+  const added = cat().rules.filter((r) => !state.rules?.[r.id]);
+  const changed = cat().rules.filter((r) => state.rules?.[r.id] && newer(r.since, adopted));
+  const removed = Object.keys(state.rules ?? {}).filter((id) => !cat().ruleById.has(id));
+  return { adopted, added, changed, removed };
+}
+
+T.catalog_update = {
+  description: "Adopt a newer catalog: preview the rule changes, then adopt on the developer's yes.",
+  input: { mode: { type: 'string', required: true, enum: ['preview', 'adopt'], desc: 'preview or adopt' } },
+  run(ctx, a) {
+    if (a.mode !== 'preview' && a.mode !== 'adopt') refuse('"mode" must be preview or adopt.');
+    const sid = session(ctx);
+    return ctx.store.transact((tx) => {
+      const s = tx.state;
+      if (!newer(cat().version, s.catalog_version)) refuse(`No newer catalog: the project has adopted ${s.catalog_version}, and this package carries ${cat().version}.`);
+      const d = catalogDiff(s);
+      const fmt = (rs) => rs.map((r) => `${r.id} (${r.level.toUpperCase()}, ${r.stage})`).join(', ') || 'none';
+      if (a.mode === 'preview') {
+        tx.local.catalog_preview = { session: sid, version: cat().version };
+        tx.touchLocal();
+        return [`Catalog ${d.adopted} -> ${cat().version}.`, `Added (become open): ${fmt(d.added)}.`, `Proof changed (proven ones become stale): ${fmt(d.changed)}.`, `Removed (kept in state, leave every list): ${d.removed.join(', ') || 'none'}.`, "Adopt only on the developer's yes: `catalog_update` mode adopt."].join('\n');
+      }
+      const pv = tx.local.catalog_preview;
+      if (!pv || pv.session !== sid || pv.version !== cat().version) refuse('Call `catalog_update` with mode preview in this session first, show it to the developer, and adopt only on their yes.');
+      tx.bump();
+      for (const r of d.added) s.rules[r.id] = { status: 'open' };
+      const staled = [];
+      for (const r of d.changed) if (s.rules[r.id].status === 'proven') {
+        s.rules[r.id].status = 'stale';
+        staled.push(r.id);
+      }
+      s.catalog_version = cat().version;
+      delete tx.local.catalog_preview;
+      tx.touchLocal();
+      tx.log({ event: 'catalog_adopt', tool: 'catalog_update', ids: [cat().version], note: `added ${d.added.length}, stale ${staled.length}, removed ${d.removed.length}` });
+      return [`Adopted catalog ${cat().version}.`, `Now open: ${d.added.map((r) => r.id).join(', ') || 'none'}.`, `Now stale: ${staled.join(', ') || 'none'}.`, 'Completed stages stay complete; newly open MUST rules are delivered as nags.'].join('\n');
+    });
+  },
+};
+
+T.gotchas_get = {
+  description: 'Read gotchas sheets: with no keys the index of vendors and signals; with keys the merged sheet per vendor. Read-only.',
+  input: {
+    keys: { type: 'array', items: { type: 'string' }, desc: 'Vendor keys, for example ["stripe", "resend"]' },
+    all: { type: 'boolean', desc: 'With no keys: include every shipped sheet in the index' },
+  },
+  run(ctx, a) {
+    const con = readConstitution(ctx.root);
+    if (a.keys != null && !Array.isArray(a.keys)) refuse('"keys" must be a list of vendor keys.');
+    for (const k of a.keys ?? []) if (typeof k !== 'string' || !KEY_RE.test(k)) refuse(`The key "${String(k).slice(0, 60)}" is not lower case letters, digits and hyphens.`);
+    if (!a.keys?.length) {
+      const idx = index(ctx.root, con, a.all === true);
+      const lines = [];
+      if (!con?.hasPicksTable) lines.push('warden.md has no Picks table yet; listing project sheets only' + (a.all ? ' and every shipped sheet' : '') + '.');
+      lines.push(`Index (${idx.length}):`);
+      for (const e of idx) lines.push(`- ${e.key} (${e.vendor}): ${e.picked ? 'pick' : 'not a pick'}; sheets: ${[e.shipped && 'shipped', e.project && 'project'].filter(Boolean).join(' and ') || 'none'}; ${e.entries} entries; signals: ${SIGNAL_KINDS.filter((k) => e.signals[k].length).map((k) => `${k} ${e.signals[k].join(', ')}`).join('; ') || 'none'}`);
+      return lines.join('\n');
+    }
+    const found = [];
+    const unknown = [];
+    for (const key of a.keys) {
+      const s = loadSheet(shippedDir(), key);
+      const p = loadSheet(projectDir(ctx.root), key);
+      if (!s && !p) unknown.push(key);
+      else found.push(merge(key, s, p));
+    }
+    if (!found.length) refuse(`No shipped or project sheet for ${unknown.join(', ')}. Index keys: ${index(ctx.root, con, true).map((e) => e.key).join(', ') || 'none'}.`);
+    if (ctx.store.exists()) {
+      const sid = session(ctx);
+      ctx.store.transact((tx) => {
+        const l = tx.local;
+        if (l.session.id !== sid) {
+          l.session.id = sid;
+          l.session.gotchas = {};
+        }
+        l.session.gotchas ??= {};
+        for (const m of found) l.session.gotchas[m.key] = 'fetched';
+        tx.touchLocal();
+      });
+    }
+    return [...found.map(render), ...(unknown.length ? [`Unknown keys (no sheet): ${unknown.join(', ')}.`] : [])].join('\n\n');
   },
 };
 
