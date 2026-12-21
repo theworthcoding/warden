@@ -1,0 +1,175 @@
+// Content tests: phase 5 (skills, domain files, references, gotchas sheets) and phase 6 (agents, briefs, commands).
+// None needs the server or an agent.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+
+const root = new URL('../', import.meta.url);
+const read = (p) => readFileSync(new URL(p, root), 'utf8');
+const list = (p) => readdirSync(new URL(p, root));
+const json = (p) => JSON.parse(read(p));
+const words = (s) => s.split(/\s+/).filter(Boolean).length;
+
+const SKILLS = ['using-warden', 'warden-bootstrap', 'warden-stage', 'warden-prove', 'warden-doctor', 'warden-waive', 'warden-adapt', 'warden-board', 'warden-baseline'];
+
+
+
+
+function frontmatter(text) {
+  const m = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  assert.ok(m, 'file has frontmatter');
+  const fields = {};
+  for (const line of m[1].split('\n')) {
+    const i = line.indexOf(':');
+    fields[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  }
+  return { fields, body: m[2] };
+}
+const lastLine = (s) => s.trim().split('\n').pop();
+
+// ---- phase 5: skills ----
+
+test('nine skills exist', () => {
+  for (const s of SKILLS) assert.ok(existsSync(new URL(`skills/${s}/SKILL.md`, root)), s);
+});
+
+test('skill frontmatter holds only name and description; description starts "Use when" and stays under 1,024 characters', () => {
+  for (const s of SKILLS) {
+    const { fields } = frontmatter(read(`skills/${s}/SKILL.md`));
+    assert.deepEqual(Object.keys(fields).sort(), ['description', 'name'], s);
+    assert.equal(fields.name, s);
+    assert.match(fields.description, /^Use when/, s);
+    assert.ok(fields.description.length < 1024, s);
+  }
+});
+
+test('word limits: using-warden under 400, every other skill under 900', () => {
+  for (const s of SKILLS) {
+    const n = words(frontmatter(read(`skills/${s}/SKILL.md`)).body);
+    assert.ok(n < (s === 'using-warden' ? 400 : 900), `${s} has ${n} words`);
+  }
+});
+
+test('each skill ends with its terminal state and next skill', () => {
+  for (const s of SKILLS) {
+    const last = lastLine(read(`skills/${s}/SKILL.md`));
+    assert.match(last, /^Terminal state:/, s);
+    assert.match(last, /Next:|next `/, s);
+    assert.match(last, /`warden-[a-z]+`/, s);
+  }
+});
+
+test('skills hold no code blocks', () => {
+  for (const s of SKILLS) assert.ok(!read(`skills/${s}/SKILL.md`).includes('```'), s);
+});
+
+test('the using-warden short form: six rules, doctor first', () => {
+  const body = frontmatter(read('skills/using-warden/SKILL.md')).body;
+  const rules = body.split('\n').filter((l) => /^[1-6]\. /.test(l));
+  assert.equal(rules.length, 6);
+  assert.match(rules[0], /`doctor`/);
+  assert.ok(words(rules.join(' ')) < 150);
+});
+
+test('AGENTS.md block is marked, starts with the doctor-first rule and stays under 150 words', () => {
+  const t = read('skills/using-warden/agents-block.md');
+  assert.match(t, /^<!-- warden:begin -->/);
+  assert.match(t.trim(), /<!-- warden:end -->$/);
+  assert.match(t, /Call `doctor` first/);
+  assert.ok(words(t) < 150);
+});
+
+test('one tool-name reference per adapted agent', () => {
+  assert.deepEqual(list('skills/using-warden/references').sort(), ['antigravity-cli.md', 'claude-code.md', 'codex-cli.md', 'copilot-cli.md']);
+  for (const f of list('skills/using-warden/references')) assert.match(read(`skills/using-warden/references/${f}`), /Ask the developer/);
+});
+
+// ---- phase 5: domain files ----
+
+test('14 domain files, one per catalog domain, each under 600 words with the five parts in order', () => {
+  const index = json('catalog/index.json');
+  assert.equal(index.domains.length, 14);
+  assert.deepEqual(list('skills/warden-baseline/domains').sort(), index.domains.map((d) => `${d.procedure}.md`).sort());
+  for (const d of index.domains) {
+    const t = read(`skills/warden-baseline/domains/${d.procedure}.md`);
+    assert.ok(words(t) < 600, `${d.key} has ${words(t)} words`);
+    const heads = [...t.matchAll(/^## (.*)$/gm)].map((m) => m[1]);
+    assert.deepEqual(heads, ['Pick', 'Order of work', 'Rules', 'Ask the developer', 'Red flags'], d.key);
+    assert.ok(t.includes(`${d.prefix}-01`), `${d.key} names its first rule`);
+  }
+});
+
+test('every rule id appears in its domain file', () => {
+  const index = json('catalog/index.json');
+  const prefix = Object.fromEntries(index.domains.map((d) => [d.key, d]));
+  for (const r of json('catalog/rules.json')) {
+    const t = read(`skills/warden-baseline/domains/${prefix[r.domain].procedure}.md`);
+    const num = Number(r.id.split('-')[1]);
+    // A rule is covered by its own id or by a range line such as "SEC-14 to SEC-16".
+    const covered = t.includes(r.id) || [...t.matchAll(new RegExp(`${prefix[r.domain].prefix}-(\\d\\d) to ${prefix[r.domain].prefix}-(\\d\\d)`, 'g'))].some((m) => num >= +m[1] && num <= +m[2]);
+    assert.ok(covered, r.id);
+  }
+});
+
+test('payments carries the 11-row condition table; legal carries the draft statement', () => {
+  const pay = read('skills/warden-baseline/domains/payments.md');
+  assert.equal(pay.split('\n').filter((l) => /^\| \d+ \|/.test(l)).length, 11);
+  assert.match(read('skills/warden-baseline/domains/legal.md'), /Draft written by Warden from this project's facts\. It is not legal advice\. Have a lawyer review it before you rely on it\./);
+});
+
+test('every procedure key in the catalog resolves to a domain file', () => {
+  const keys = new Set(json('catalog/index.json').domains.map((d) => d.procedure));
+  for (const st of json('catalog/stages.json')) for (const p of st.procedures ?? []) keys.add(p.key);
+  for (const k of keys) assert.ok(existsSync(new URL(`skills/warden-baseline/domains/${k}.md`, root)), k);
+});
+
+// ---- phase 5: gotchas sheets ----
+
+function parseSheet(text) {
+  const parts = text.split(/^## /m);
+  const head = parts.shift();
+  const table = (s) => Object.fromEntries([...s.matchAll(/^\| ([^|]+?) \| (.*) \|$/gm)].map((m) => [m[1], m[2]]).filter(([k]) => k !== 'Field'));
+  return { title: head.match(/^# (.+)$/m)?.[1], header: table(head), entries: parts.map((p) => ({ heading: p.split('\n')[0], fields: table(p) })) };
+}
+
+test('every gotchas sheet parses: header, key equals file name, entries complete, one source, a date', () => {
+  const files = list('gotchas').filter((f) => f.endsWith('.md'));
+  assert.ok(files.length >= 38);
+  let total = 0;
+  for (const f of files) {
+    const key = f.replace(/\.md$/, '');
+    const s = parseSheet(read(`gotchas/${f}`));
+    assert.ok(s.header.Vendor, `${f} vendor`);
+    assert.equal(s.header.Key, key, f);
+    assert.ok(['Packages', 'Names', 'Hosts', 'Env', 'Tools', 'Files'].some((k) => s.header[k]), `${f} has a signal`);
+    const ids = new Set();
+    for (const e of s.entries) {
+      const m = e.heading.match(/^([a-z0-9-]+-\d+) (.+)$/);
+      assert.ok(m, `${f}: ${e.heading}`);
+      assert.ok(m[1].startsWith(`${key}-`), m[1]);
+      assert.ok(!ids.has(m[1]), `duplicate ${m[1]}`);
+      ids.add(m[1]);
+      assert.ok(words(m[2]) < 10, `${m[1]} title`);
+      for (const k of ['What it looks like', 'Why it happens', 'Rule to follow', 'How to check', 'Source', 'Date']) assert.ok(e.fields[k], `${m[1]} ${k}`);
+      assert.match(e.fields.Source, /^(model knowledge, Jun 2026|.+ read \d{4}-\d\d-\d\d)$/, m[1]);
+      assert.match(e.fields.Date, /^\d{4}-\d\d-\d\d$/);
+      if (e.fields['Not confirmed']) assert.match(e.fields.Source, / read \d{4}/, `${m[1]} Not confirmed only on read entries`);
+      total++;
+    }
+  }
+  assert.equal(total, 120);
+});
+
+test('every picked and fallback vendor key has a sheet, and route53 has one', () => {
+  const keys = new Set();
+  for (const dom of Object.values(json('catalog/picks.json'))) for (const o of dom.options) for (const k of o.vendor_keys ?? []) keys.add(k);
+  keys.add('route53');
+  for (const k of keys) assert.ok(existsSync(new URL(`gotchas/${k}.md`, root)), k);
+});
+
+test('no sheet or skill holds a credential pattern', () => {
+  const pat = /(sk_live_|sk_test_|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY)/;
+  const files = [...list('gotchas').map((f) => `gotchas/${f}`), ...SKILLS.map((s) => `skills/${s}/SKILL.md`), ...list('agents').map((f) => `agents/${f}`)];
+  for (const f of files) assert.doesNotMatch(read(f), pat, f);
+});
+
