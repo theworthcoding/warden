@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BIN, repo, tempDir, state, editState, editLocal, readJson, started, jumpTo, writeConstitution } from './helpers.js';
@@ -111,6 +112,21 @@ test('an absolute path with different checkout casing is subject to the state an
   const sourceWrite = hook('codex', 'pre_tool', P.codex.write(dir, join(alias, 'src/app.js'), 'export {}'));
   assert.equal(sourceWrite.decision, 'deny');
   assert.match(sourceWrite.reason, /Gate: scope/);
+});
+
+test('a Unicode alias of the checkout that JavaScript does not fold (long s for s) is subject to the state gate', async (t) => {
+  const prev = process.env.TMPDIR;
+  const parent = mkdtempSync(join(tmpdir(), 'sfold-'));
+  process.env.TMPDIR = parent;
+  let dir;
+  try { ({ dir } = await started()); } finally { process.env.TMPDIR = prev; }
+  jumpTo(dir, 'interview');
+  const alias = dir.replace(/s(?=fold-)/, '\u017F');
+  const statePath = join(alias, '.warden/state.json');
+  if (alias === dir || !existsSync(statePath)) return t.skip('requires a filesystem that folds the long s');
+  const stateWrite = hook('codex', 'pre_tool', P.codex.write(dir, statePath, '{}'));
+  assert.equal(stateWrite.decision, 'deny');
+  assert.match(stateWrite.reason, /Gate: state/);
 });
 
 test('the agent running the waive subcommand is denied', async () => {

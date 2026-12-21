@@ -1,6 +1,6 @@
 // The `hook` subcommand: the hook shim (specs/hooks.md). Reads the agent's payload on standard input,
 // answers allow, deny, ask or inject, and always exits zero. Node built-ins only; no network.
-import { readFileSync, existsSync, lstatSync, realpathSync } from 'node:fs';
+import { readFileSync, existsSync, realpathSync, statSync } from 'node:fs';
 import { join, isAbsolute, resolve, dirname, basename, sep } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { catalog, text } from './catalog.js';
@@ -134,31 +134,36 @@ function real(abs) {
   }
 }
 
-function isCaseInsensitive(root) {
+// The identity of a directory on disk, or null when it does not exist.
+function idOf(p) {
   try {
-    const git = lstatSync(join(root, '.git'), { bigint: true });
-    const alias = lstatSync(join(root, '.GIT'), { bigint: true });
-    return git.dev === alias.dev && git.ino === alias.ino;
+    const s = statSync(p, { bigint: true });
+    return `${s.dev}:${s.ino}`;
   } catch {
-    return false;
+    return null;
   }
 }
 
 // A path the call touches, relative to the repository (resolved from the payload's working folder and
-// through links), or absolute when it lies outside.
+// through links), or absolute when it lies outside. Inside-ness is decided by the filesystem, not by
+// spelling: an ancestor that is the checkout directory on disk (any letter case or Unicode folding the
+// filesystem accepts) makes the path inside.
 function rel(w, p, followLinks = true) {
   const path = resolve(w.cwd ?? w.root, p);
   w.realRoot ??= real(w.root);
-  w.caseInsensitive ??= isCaseInsensitive(w.realRoot);
   const root = followLinks ? w.realRoot : w.root;
   const abs = followLinks ? real(path) : path;
-  const base = w.caseInsensitive ? root.toLowerCase() : root;
-  const target = w.caseInsensitive ? abs.toLowerCase() : abs;
-  if (target === base) return '';
-  const prefix = base.endsWith(sep) ? base : `${base}${sep}`;
-  if (!target.startsWith(prefix)) return abs;
-  // Keep the spelling of the path inside the checkout for the gates that use it.
-  return abs.split(sep).slice(prefix.split(sep).length - 1).join('/').replace(/\\/g, '/');
+  const rootId = idOf(root);
+  const parts = abs.split(sep);
+  if (rootId) {
+    for (let i = parts.length; i > 0; i--) {
+      if (idOf(parts.slice(0, i).join(sep) || sep) === rootId) return parts.slice(i).join('/');
+    }
+    return abs;
+  }
+  if (abs === root) return '';
+  const prefix = root.endsWith(sep) ? root : `${root}${sep}`;
+  return abs.startsWith(prefix) ? abs.slice(prefix.length).split(sep).join('/') : abs;
 }
 
 // Warden's own folder, except the two parts the agent may write. Case-insensitive, like macOS and Windows.
