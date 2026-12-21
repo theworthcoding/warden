@@ -4,14 +4,14 @@
     "sessionStart": [
       {
         "type": "command",
-        "bash": "npx --prefer-offline -y @theworthcoding/warden@0.1.0 hook copilot session_start",
+        "bash": "npx --prefer-offline -y @theworthcoding/warden@1.0.0 hook copilot session_start",
         "timeoutSec": 5
       }
     ],
     "userPromptSubmitted": [
       {
         "type": "command",
-        "bash": "npx --prefer-offline -y @theworthcoding/warden@0.1.0 hook copilot prompt",
+        "bash": "npx --prefer-offline -y @theworthcoding/warden@1.0.0 hook copilot prompt",
         "timeoutSec": 5
       }
     ]

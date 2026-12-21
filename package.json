@@ -1,6 +1,6 @@
 {
   "name": "@theworthcoding/warden",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Makes an AI coding agent set up a new SaaS with a proven production baseline.",
   "license": "MIT",
   "type": "module",

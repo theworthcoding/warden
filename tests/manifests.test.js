@@ -37,7 +37,7 @@ test('root plugin.json uses only allowed top-level keys', () => {
   assert.ok(existsSync(root('hooks/codex.json')));
 });
 
-test('every version copy equals package.json', () => {
+test('S-15: every manifest version and package pin equals package.json', () => {
   for (const f of ['plugin.json', '.claude-plugin/plugin.json', '.antigravity-plugin/plugin.json'])
     assert.equal(json(f).version, V, f);
   for (const f of ['hooks.json', 'hooks/codex.json', 'com.github.copilot/hooks/hooks.json', 'mcp.json', 'mcp_config.json']) {
@@ -46,6 +46,14 @@ test('every version copy equals package.json', () => {
     assert.ok(versions.length > 0, `${f} pins no version`);
     for (const v of versions) assert.equal(v, V, f);
   }
+});
+
+test('the release README does not name planning files', () => {
+  const readme = readFileSync(root('README.md'), 'utf8');
+  const planningFile = /\b(?:PRD|DECISIONS|VENDORS|EVALS|OPEN-QUESTIONS|BUILD-PHASES|BUILD-NOTES[\w-]*|REVIEW-[\w-]+|fabel-(?:prompt|dossier))\.md\b/i;
+  const specFile = /\bspecs\/|\b(?:mcp-server|hooks|gotchas|using-warden|warden-[\w-]+|(?:claude-code|(?:antigravity|codex|copilot)-cli))\.md\b/i;
+  assert.doesNotMatch(readme, planningFile);
+  assert.doesNotMatch(readme, specFile);
 });
 
 test('each MCP entry names server warden and the exact package version, or the plugin-root executable', () => {
