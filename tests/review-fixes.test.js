@@ -180,14 +180,15 @@ test('P1-7 waiver reasons: a credential in a typed waiver line, a terminal waive
 
 test('P2-1 hook: a held lock makes the hook answer within its budget, not after 20 seconds', async () => {
   const s = await at('foundation');
-  writeFileSync(join(s.dir, '.warden', 'lock'), 'held');
+  const owner = new Store(s.dir);
+  owner.lock();
   try {
     const h = rawHook('claude', 'pre_tool', P.claude.write(s.dir, 'src/a.js', 'x'));
     assert.equal(h.status, 0, `killed after ${h.ms} ms`);
     assert.ok(h.ms < 4000, `${h.ms} ms`);
     assert.match(h.out.systemMessage, /Warden hook error/);
   } finally {
-    unlinkSync(join(s.dir, '.warden', 'lock'));
+    owner.unlock();
   }
 });
 

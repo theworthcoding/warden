@@ -172,16 +172,11 @@ export class Store {
 
   breakStale() {
     try {
-      const stat = lstatSync(this.lockPath);
-      if (stat.isFile()) {
-        // Previous versions used a regular file. unlink cannot remove a new-style lock directory.
-        if (abandoned(readFileSync(this.lockPath, 'utf8'), stat)) unlinkSync(this.lockPath);
-      } else if (stat.isDirectory()) {
-        const [token] = readdirSync(this.lockPath);
-        if (!token || !LOCK_TOKEN.test(token)) return;
-        const marker = join(this.lockPath, token);
-        if (abandoned(token, lstatSync(marker))) unlinkSync(marker);
-      }
+      if (!lstatSync(this.lockPath).isDirectory()) return;
+      const [token] = readdirSync(this.lockPath);
+      if (!token || !LOCK_TOKEN.test(token)) return;
+      const marker = join(this.lockPath, token);
+      if (abandoned(token, lstatSync(marker))) unlinkSync(marker);
     } catch {}
   }
 

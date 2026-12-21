@@ -79,7 +79,6 @@ const GLOB = /[*?[]/;
 export function isSecretPath(p, extra = []) {
   if (!p) return false;
   const norm = String(p).replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
-  if (GLOB.test(norm)) return globMaySecret(norm, extra);
   const name = basename(norm);
   const parts = norm.split('/');
   if (name === '.env' || (name.startsWith('.env.') && !/(example|sample|template)$/.test(name))) return true;
@@ -93,7 +92,7 @@ export function isSecretPath(p, extra = []) {
     if (!x) continue;
     if (x.endsWith('/') ? norm.startsWith(x) || norm.includes(`/${x}`) : norm === x || norm.endsWith(`/${x}`) || name === x) return true;
   }
-  return false;
+  return GLOB.test(norm) && globMaySecret(norm, extra);
 }
 
 function globPattern(glob) {

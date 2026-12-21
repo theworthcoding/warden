@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { writeFileSync, readFileSync, utimesSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BIN, repo, server, tempDir, state, editState, started, jumpTo, report, writeConstitution, checkpointStage } from './helpers.js';
@@ -260,9 +260,11 @@ for (let i = 0; i < 50; i++) { const r = await callTool(ctx, 'checkpoint_record'
   const lock = join(s.dir, '.warden', 'lock');
   const dead = spawnSync(process.execPath, ['-e', '']);
   assert.equal(dead.status, 0);
-  writeFileSync(lock, `${dead.pid}.dead`);
+  mkdirSync(lock);
+  const marker = join(lock, `${dead.pid}.dead`);
+  writeFileSync(marker, '');
   const old = (Date.now() - 31_000) / 1000;
-  utimesSync(lock, old, old);
+  utimesSync(marker, old, old);
   const r = await cp(s);
   assert.equal(r.isError, false, r.text);
 });

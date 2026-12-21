@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { catalog } from '../src/catalog.js';
 import { credentialClass } from '../src/gate.js';
-import { Store, StateError } from '../src/store.js';
+import { Store, StateError, LockBusyError } from '../src/store.js';
 import { BIN, CONSTITUTION, editLocal, jumpTo, report, server, started, state, tempDir, writeConstitution } from './helpers.js';
 import { P } from './fixtures/hooks/payloads.js';
 
@@ -30,14 +30,25 @@ async function project(stage = 'foundation') {
   return s;
 }
 
+test('a regular file at the lock path is left intact', () => {
+  const store = new Store(tempDir());
+  const dead = spawnSync(process.execPath, ['-e', '']);
+  assert.equal(dead.status, 0);
+  const contents = `${dead.pid}.dead`;
+  mkdirSync(store.dir);
+  writeFileSync(store.lockPath, contents);
+  utimesSync(store.lockPath, old, old);
+  assert.throws(() => store.lock({ waitMs: 0 }), LockBusyError);
+  assert.equal(readFileSync(store.lockPath, 'utf8'), contents);
+});
+
 test('round 2 lock: an old lock with a live owner cannot be taken over', () => {
   const dir = tempDir();
   const owner = new Store(dir);
   owner.lock();
   try {
-    utimesSync(owner.lockPath, old, old);
     const marker = join(owner.lockPath, owner.token);
-    if (fs.existsSync(marker)) utimesSync(marker, old, old);
+    utimesSync(marker, old, old);
     assert.throws(() => new Store(dir).lock({ waitMs: 30 }), StateError);
     assert.ok(fs.existsSync(owner.lockPath));
   } finally {
@@ -182,6 +193,25 @@ test('round 2 evidence: direct and linked evidence references obey the secrets l
     assert.equal(r.isError, true, r.text);
     assert.match(r.text, /secrets list/);
   }
+});
+
+test('the secrets gate denies a direct read of a key filename containing brackets', async () => {
+  const s = await project();
+  writeFileSync(join(s.dir, 'server[old].pem'), 'fixture');
+  const d = hook(P.claude.read(s.dir, 'server[old].pem'));
+  assert.equal(d?.permissionDecision, 'deny');
+  assert.match(d.permissionDecisionReason, /Gate: secrets/);
+});
+
+test('evidence recording rejects a key filename containing brackets', async () => {
+  const s = await project();
+  await s.call('stage_next');
+  const log = '.warden/evidence/server[old].pem';
+  mkdirSync(join(s.dir, '.warden/evidence'));
+  writeFileSync(join(s.dir, log), 'fixture');
+  const r = await s.call('evidence_record', { rule: 'LOG-02', command: 'npm test', exit: 0, lines: ['ok'], log });
+  assert.equal(r.isError, true, r.text);
+  assert.match(r.text, /secrets list/);
 });
 
 test('round 2 hook: busy locks preserve secrets, state, scope and deploy denials within the adapter timeout', async () => {

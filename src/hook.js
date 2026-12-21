@@ -1,7 +1,7 @@
 // The `hook` subcommand: the hook shim (specs/hooks.md). Reads the agent's payload on standard input,
 // answers allow, deny, ask or inject, and always exits zero. Node built-ins only; no network.
-import { readFileSync, existsSync, realpathSync } from 'node:fs';
-import { join, relative, isAbsolute, resolve, dirname, basename } from 'node:path';
+import { readFileSync, existsSync, lstatSync, realpathSync } from 'node:fs';
+import { join, isAbsolute, resolve, dirname, basename, sep } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { catalog, text } from './catalog.js';
 import { findRepo, Store, LockBusyError } from './store.js';
@@ -134,14 +134,31 @@ function real(abs) {
   }
 }
 
+function isCaseInsensitive(root) {
+  try {
+    const git = lstatSync(join(root, '.git'), { bigint: true });
+    const alias = lstatSync(join(root, '.GIT'), { bigint: true });
+    return git.dev === alias.dev && git.ino === alias.ino;
+  } catch {
+    return false;
+  }
+}
+
 // A path the call touches, relative to the repository (resolved from the payload's working folder and
 // through links), or absolute when it lies outside.
 function rel(w, p, followLinks = true) {
   const path = resolve(w.cwd ?? w.root, p);
-  const root = followLinks ? real(w.root) : w.root;
+  w.realRoot ??= real(w.root);
+  w.caseInsensitive ??= isCaseInsensitive(w.realRoot);
+  const root = followLinks ? w.realRoot : w.root;
   const abs = followLinks ? real(path) : path;
-  const r = relative(root, abs);
-  return r === '..' || /^\.\.[/\\]/.test(r) || isAbsolute(r) ? abs : r.replace(/\\/g, '/');
+  const base = w.caseInsensitive ? root.toLowerCase() : root;
+  const target = w.caseInsensitive ? abs.toLowerCase() : abs;
+  if (target === base) return '';
+  const prefix = base.endsWith(sep) ? base : `${base}${sep}`;
+  if (!target.startsWith(prefix)) return abs;
+  // Keep the spelling of the path inside the checkout for the gates that use it.
+  return abs.split(sep).slice(prefix.split(sep).length - 1).join('/').replace(/\\/g, '/');
 }
 
 // Warden's own folder, except the two parts the agent may write. Case-insensitive, like macOS and Windows.

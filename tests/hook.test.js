@@ -2,12 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BIN, repo, tempDir, state, editState, editLocal, readJson, started, jumpTo, writeConstitution } from './helpers.js';
 import { P, AGENTS } from './fixtures/hooks/payloads.js';
 import { catalog } from '../src/catalog.js';
+import { Store } from '../src/store.js';
 
 const GOTCHAS = fileURLToPath(new URL('./fixtures/gotchas', import.meta.url));
 const SAMPLE = 'sk_' + 'live_' + '4eC39HqLyjWDarjtT1zdp7dc';
@@ -95,6 +96,21 @@ test('writes to the three state files are denied; a non-git command naming one i
   assert.equal(hook('claude', 'pre_tool', P.claude.shell(dir, "sed -i '' s/open/proven/ .warden/state.json")).decision, 'deny');
   assert.equal(hook('claude', 'pre_tool', P.claude.shell(dir, 'git add .warden/state.json .warden/log.jsonl')).decision, 'allow');
   assert.equal(hook('codex', 'pre_tool', P.codex.write(dir, '.warden/state.json', '{}')).decision, 'deny');
+});
+
+test('an absolute path with different checkout casing is subject to the state and scope gates', async (t) => {
+  const { dir } = await started();
+  jumpTo(dir, 'interview');
+  const alias = join(dirname(dir), basename(dir).toUpperCase());
+  const statePath = join(alias, '.warden/state.json');
+  if (!existsSync(statePath)) return t.skip('requires a case-insensitive checkout filesystem');
+
+  const stateWrite = hook('codex', 'pre_tool', P.codex.write(dir, statePath, '{}'));
+  assert.equal(stateWrite.decision, 'deny');
+  assert.match(stateWrite.reason, /Gate: state/);
+  const sourceWrite = hook('codex', 'pre_tool', P.codex.write(dir, join(alias, 'src/app.js'), 'export {}'));
+  assert.equal(sourceWrite.decision, 'deny');
+  assert.match(sourceWrite.reason, /Gate: scope/);
 });
 
 test('the agent running the waive subcommand is denied', async () => {
@@ -400,10 +416,15 @@ test('review: case, links, globs and redirection do not get past the secrets and
 
 test('review: a held lock neither stalls the hook nor turns a deny into an allow', async () => {
   const dir = await project('scaffold');
-  writeFileSync(join(dir, '.warden', 'lock'), '');
-  const t = Date.now();
-  for (const a of AGENTS) assert.equal(hook(a, 'pre_tool', P[a].read(dir, '.env')).decision, 'deny', a);
-  assert.ok(Date.now() - t < 4 * 3000, `took ${Date.now() - t} ms`);
+  const owner = new Store(dir);
+  owner.lock();
+  try {
+    const t = Date.now();
+    for (const a of AGENTS) assert.equal(hook(a, 'pre_tool', P[a].read(dir, '.env')).decision, 'deny', a);
+    assert.ok(Date.now() - t < 4 * 3000, `took ${Date.now() - t} ms`);
+  } finally {
+    owner.unlock();
+  }
 });
 
 test('review: with a broken state file the secrets, state and waive guards still deny', async () => {
