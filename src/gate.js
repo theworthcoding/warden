@@ -20,16 +20,20 @@ const CREDENTIAL_PATTERNS = [
   ['chat token', /\bxox[abprse]-[0-9A-Za-z-]{10,}/],
   ['chat token', /hooks\.slack\.com\/services\/T[0-9A-Z]+\/B[0-9A-Z]+\/[0-9A-Za-z]+/],
 ];
-// A long opaque value assigned to a name such as key, secret, token or password.
-const ASSIGNMENT = /([A-Za-z0-9_.-]*(?:key|secret|token|password|passwd|pwd|credential)s?)["']?\s*[:=]\s*["']?([A-Za-z0-9+/=_.-]{20,})/gi;
+// A long opaque value assigned to a name such as key, secret, token or password. A quoted value is read whole
+// (any characters but quotes and spaces) when the name is password-like, so "!x..." counts; for other names
+// only its leading opaque-token characters count, so a key such as "user:1234:profile" stays ordinary text.
+const ASSIGNMENT = /([A-Za-z0-9_.-]*(?:key|secret|token|password|passwd|pwd|credential)s?)["']?\s*[:=]\s*(?:(["'])([^"'\s]{20,})\2|["']?([A-Za-z0-9+/=_.-]{20,}))/gi;
+const PASSWORD_NAME = /(?:secret|password|passwd|pwd|credential)s?$/i;
 
 // Returns the pattern class of the first credential found in `text`, or null. Never returns the value.
 export function credentialClass(text) {
   if (typeof text !== 'string' || !text) return null;
   for (const [cls, re] of CREDENTIAL_PATTERNS) if (re.test(text)) return cls;
   for (const m of text.matchAll(ASSIGNMENT)) {
-    const v = m[2];
-    if (/^(process\.env|os\.environ|import\.meta|env\.)/i.test(v)) continue;
+    const v = m[3] != null && !PASSWORD_NAME.test(m[1]) ? /^[A-Za-z0-9+/=_.-]*/.exec(m[3])[0] : m[3] ?? m[4];
+    if (v.length < 20) continue;
+    if (/^(process\.env|os\.environ|import\.meta|env\.|\$\{|\{\{)/i.test(v)) continue; // a reference or a template, not a value
     if (/^[A-Z0-9_]+$/.test(v)) continue; // an environment variable name, not a value
     if (/\d/.test(v) && /[A-Za-z]/.test(v)) return 'secret assignment';
   }
@@ -116,7 +120,9 @@ export function ruleStatus(rule, rec, con, now = Date.now()) {
   if (rec?.status === 'not_applicable' || !applies(rule, con)) return 'not_applicable';
   if (rec?.status === 'proven') {
     const f = rule.proof.fresh_for;
-    if (f && rec.evidence?.at && now - Date.parse(rec.evidence.at) > f * DAY) return 'stale';
+    // The latest accepted proof counts: a second proof in verify renews the clock.
+    const at = Math.max(...[rec.evidence?.at, rec.evidence?.reverified_at].filter(Boolean).map(Date.parse));
+    if (f && at > 0 && now - at > f * DAY) return 'stale';
     return 'proven';
   }
   return rec?.status === 'stale' ? 'stale' : 'open';
@@ -258,4 +264,9 @@ export function readBoard(root) {
 // ---------- hook liveness (specs/mcp-server.md section 5.5) ----------
 
 export const HOOK_ACTIVE_MS = 120_000;
-export const hookActive = (local, now = Date.now()) => Boolean(local.session?.hook_seen) && now - Date.parse(local.session.hook_seen) < HOOK_ACTIVE_MS;
+const recent = (t, now) => Boolean(t) && now - Date.parse(t) < HOOK_ACTIVE_MS;
+// The shim ran on any event lately (doctor, and the session a server process joins).
+export const hookRan = (local, now = Date.now()) => recent(local.session?.hook_seen, now);
+// A pre-tool hook ran on a Warden tool call lately: only then can it attest, so only then is a grantless MUST
+// waiver refused. Session-start and prompt hooks alone (Copilot without a pre-tool hook) do not count.
+export const hookActive = (local, now = Date.now()) => recent(local.session?.tool_hook_seen, now);

@@ -1,10 +1,10 @@
 // The local server's tools (specs/mcp-server.md section 7) and the reply envelope (section 6).
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync } from 'node:fs';
 import { join, resolve, relative, isAbsolute } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { catalog, text, procedure, brief, packageVersion } from './catalog.js';
 import { Store, StateError, findRepo } from './store.js';
-import { readConstitution, constitutionGaps, skeleton, IDENTITY_ROWS, appendWaiverRow } from './constitution.js';
+import { readConstitution, constitutionGaps, skeleton, IDENTITY_ROWS, appendWaiverRow, waiverRow } from './constitution.js';
 import { runHttp, runDns, runFile } from './probe.js';
 import { KEY_RE, SIGNAL_KINDS, index, loadSheet, merge, render, shippedDir, projectDir } from './gotchas.js';
 import * as G from './gate.js';
@@ -32,7 +32,7 @@ function session(ctx) {
   if (!ctx.store?.exists()) return (ctx.sessionId = `mcp-${randomBytes(6).toString('hex')}`);
   return ctx.store.transact((tx) => {
     const l = tx.local;
-    if (l.session.id && G.hookActive(l)) return (ctx.sessionId = l.session.id);
+    if (l.session.id && G.hookRan(l)) return (ctx.sessionId = l.session.id);
     l.session.id = `mcp-${randomBytes(6).toString('hex')}`;
     l.session.count = (l.session.count ?? 0) + 1;
     l.session.gotchas = {};
@@ -67,10 +67,16 @@ function checkRefs(root, refs) {
     const p = typeof r === 'string' ? r : r?.path;
     if (typeof p !== 'string') refuse('Each reference needs a "path" inside .warden/evidence/.');
     const abs = resolve(root, p);
-    const rel = relative(join(root, '.warden', 'evidence'), abs);
-    if (rel.startsWith('..') || isAbsolute(rel)) refuse(`Reference "${p}" is not inside .warden/evidence/. Save the log there first.`);
+    const outside = (from, to) => {
+      const rel = relative(from, to);
+      return rel.startsWith('..') || isAbsolute(rel);
+    };
+    if (outside(join(root, '.warden', 'evidence'), abs)) refuse(`Reference "${p}" is not inside .warden/evidence/. Save the log there first.`);
     if (!existsSync(abs)) refuse(`Reference "${p}" does not exist. Save the log there first.`);
-    const hash = 'sha256:' + createHash('sha256').update(readFileSync(abs)).digest('hex');
+    // A link inside evidence/ may point anywhere: check where it really leads.
+    const real = realpathSync(abs);
+    if (outside(realpathSync(join(root, '.warden', 'evidence')), real)) refuse(`Reference "${p}" is not inside .warden/evidence/: it links to a file outside it. Save the log there first.`);
+    const hash = 'sha256:' + createHash('sha256').update(readFileSync(real)).digest('hex');
     if (r?.hash && r.hash !== hash && r.hash !== hash.slice(7)) refuse(`Reference "${p}": the given hash does not match the file.`);
     return { path: relative(root, abs), hash };
   });
@@ -138,7 +144,7 @@ T.doctor = {
     }
     const hookSeen = local.session.hook_seen;
     if (!hookSeen) findings.push('The hook shim has never run on this machine. On an adapted agent, repair its hooks (for Codex: trust the plugin hooks); other agents use the AGENTS.md block.');
-    else if (!G.hookActive(local)) findings.push(`The hook shim has not run in the last two minutes (last ${local.session.hook_agent ?? 'agent'} at ${hookSeen}).`);
+    else if (!G.hookRan(local)) findings.push(`The hook shim has not run in the last two minutes (last ${local.session.hook_agent ?? 'agent'} at ${hookSeen}).`);
     if (local.hook_errors) findings.push(`Hook errors recorded: ${local.hook_errors}.`);
     lines.push(...(findings.length ? findings.map((f) => `- ${f}`) : ['- none']));
     if (!stateError) {
@@ -264,13 +270,13 @@ T.stage_next = {
   description: 'Serve the current stage (or the next one after completion): instructions, rules due, procedures, write scope. Serving again voids the checkpoint.',
   input: {},
   run(ctx, _a, out) {
-    const { local, con } = out.read();
+    const { con } = out.read();
     const r = ctx.store.transact((tx) => {
       const s = tx.state;
       if (s.tier?.status === 'complete') return { complete: true };
       requireLiveTier(s);
       const key = s.current_stage;
-      const closed = doorProblems(key, s, local, con);
+      const closed = doorProblems(key, s, tx.local, con);
       if (closed.length) refuse(`The door of stage ${key} is closed. Capabilities not reported ok on this machine: ${closed.join(', ')}. Call \`init\` for the repairs, then report with \`capability_report\`, or waive the rules that need them.`);
       const seq = tx.bump();
       s.stages[key] = { ...s.stages[key], status: 'served', served_seq: seq };
@@ -343,6 +349,7 @@ T.pick_resolve = {
 T.checkpoint_record = {
   description: "Record the current stage's checkpoint: a summary and the raw lines that prove it.",
   input: {
+    stage: { type: 'string', required: true, desc: 'The key of the stage this checkpoint is for: the stage `stage_next` served' },
     summary: { type: 'string', required: true, desc: 'What was done, in your words' },
     lines: { type: 'array', required: true, items: { type: 'string' }, desc: 'Raw lines that prove the summary: commands, output lines, file and line references. At most 40 lines and 4,000 characters unless refs are given' },
     refs: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, hash: { type: 'string' } }, required: ['path'] }, desc: 'Large logs saved in .warden/evidence/' },
@@ -355,6 +362,7 @@ T.checkpoint_record = {
       const s = tx.state;
       requireLiveTier(s);
       const key = s.current_stage;
+      if (a.stage !== key) refuse(`Stage ${a.stage} is not the current stage; the current stage is ${key}. A checkpoint records only the current stage: call \`stage_next\` and do it first.`);
       if (s.stages[key]?.status !== 'served') refuse(`Stage ${key} was never served. Call \`stage_next\` and do the stage first.`);
       const seq = tx.bump();
       s.stages[key] = { ...s.stages[key], checkpoint_seq: seq, checkpoint: { summary: a.summary, lines: a.lines, ...(refs ? { refs } : {}) } };
@@ -383,12 +391,17 @@ T.stage_complete = {
       for (const r of cat().rules) if (r.stage === key && r.level === 'must' && G.isOpen(st.get(r.id))) fails.push(`MUST rule ${r.id} is ${st.get(r.id)}`);
       for (const f of stage.required_files ?? []) if (!existsSync(join(ctx.root, f))) fails.push(`required file ${f} does not exist`);
       if (key === 'constitution') fails.push(...constitutionGaps(con).map((g) => `warden.md: ${g}`));
-      if (key === 'verify')
+      if (key === 'verify') {
+        // A failed second proof reopens the rule (rule_reopen); an open earlier MUST rule must not ride through verify.
+        const earlier = G.stagesBefore(s, 'verify');
+        for (const r of cat().rules)
+          if (r.level === 'must' && earlier.includes(r.stage) && G.isOpen(st.get(r.id))) fails.push(`MUST rule ${r.id} (stage ${r.stage}) is ${st.get(r.id)}: prove it again, or the developer waives it`);
         for (const r of cat().rules) {
           const rr = s.rules[r.id];
           if (r.level === 'must' && st.get(r.id) === 'proven' && rr?.evidence?.by === 'agent' && !(rr.evidence.reverified_seq > rec.served_seq))
             fails.push(`MUST rule ${r.id} has no second proof since this stage was served`);
         }
+      }
       if (fails.length) refuse(`Stage ${key} cannot complete:\n${fails.map((f) => `- ${f}`).join('\n')}`);
       const seq = tx.bump();
       s.stages[key] = { ...rec, status: 'complete', completed_seq: seq };
@@ -431,6 +444,7 @@ function storeEvidence(tx, con, rule, ev, tool) {
   const seq = tx.bump();
   if (s.tier?.status === 'live' && s.current_stage === 'verify' && before === 'proven') {
     rec.evidence.reverified_seq = seq;
+    rec.evidence.reverified_at = new Date().toISOString();
     tx.log({ event: 'reverified', tool, ids: [rule.id], note: ev.lines.slice(0, 3).join(' | ').slice(0, 300) });
     return `Rule ${rule.id} proven again (second proof at sequence ${seq}); the first evidence is kept.`;
   }
@@ -460,6 +474,11 @@ T.probe_run = {
       result = await runHttp(p, con, a.base);
     } else if (p.type === 'dns') result = await runDns(p, con, a.name, a.values ?? {});
     else result = runFile(p, ctx.root, con?.secretPaths ?? []);
+    // Probe output comes from outside (a response header, a DNS record): a credential in it is never stored or replayed.
+    result.lines = result.lines.map((l) => {
+      const cls = G.credentialClass(l);
+      return cls ? `[line withheld: it matches a credential pattern (${cls})]` : l;
+    });
     return ctx.store.transact((tx) => {
       if (!result.pass) {
         tx.log({ event: 'probe_failed', tool: 'probe_run', ids: [rule.id], note: result.lines.slice(0, 3).join(' | ').slice(0, 300) });
@@ -512,6 +531,7 @@ T.evidence_record = {
 
 // Store a waiver on each rule (shared with the `waive` subcommand). Returns the rows appended to warden.md.
 export function storeWaivers(tx, root, rules, reason, attested, revisit, tool) {
+  checkReason(reason);
   const rows = [];
   const today = new Date().toISOString().slice(0, 10);
   const hasConstitution = existsSync(join(root, 'warden.md'));
@@ -520,14 +540,27 @@ export function storeWaivers(tx, root, rules, reason, attested, revisit, tool) {
     const prev = tx.state.rules[r.id] ?? {};
     tx.state.rules[r.id] = { ...(prev.evidence ? { evidence: prev.evidence } : {}), status: 'waived', waiver: { reason, attested, seq, ...(revisit ? { revisit } : {}) } };
     tx.log({ event: 'waiver', tool, ids: [r.id], note: `attested ${attested}: ${reason}` });
-    if (hasConstitution) rows.push(appendWaiverRow(root, { rule: r.id, level: r.level.toUpperCase(), reason, date: today, attested, revisit }));
+    if (hasConstitution) {
+      const w = { rule: r.id, level: r.level.toUpperCase(), reason, date: today, attested, revisit };
+      rows.push(waiverRow(w));
+      tx.after(() => appendWaiverRow(root, w)); // after state is written: the row never runs ahead of the waiver
+    }
   }
   return rows;
 }
 
-export function checkReason(reason) {
+// What is wrong with a waiver reason, or null.
+function reasonProblem(reason) {
   if (typeof reason !== 'string' || reason.trim().length < 15 || reason.trim().split(/\s+/).length < 3)
-    refuse('A waiver needs a written reason of at least 15 characters and three words, in the developer\'s words.');
+    return 'A waiver needs a written reason of at least 15 characters and three words, in the developer\'s words.';
+  const cls = G.credentialClass(reason);
+  if (cls) return `The waiver reason matches a credential pattern (${cls}). Nothing was stored. Write the reason without the value.`;
+  return null;
+}
+
+export function checkReason(reason) {
+  const p = reasonProblem(reason);
+  if (p) refuse(p);
 }
 
 export function waiverTargets(target) {
@@ -555,7 +588,7 @@ T.waiver_record = {
       const now = Date.now();
       const grants = tx.local.grants ?? [];
       const live = grants.filter((g) => now - Date.parse(g.at) < GRANT_TTL_MS);
-      const grant = live.find((g) => g.target === a.target);
+      const grant = live.find((g) => g.target === a.target && !reasonProblem(g.reason)); // a malformed grant is never used
       if (live.length !== grants.length) {
         tx.local.grants = live;
         tx.touchLocal();

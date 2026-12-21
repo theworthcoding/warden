@@ -97,6 +97,7 @@ export function merge(key, shipped, project) {
     if (e.drop) {
       if (!shippedIds.has(e.id)) findings.push(`${e.id}: drop names an id the shipped sheet does not have; ignored`);
       else if (!e.fields.reason || e.fields.reason.trim().split(/\s+/).length < 3) findings.push(`${e.id}: drop without a reason of at least three words is ignored`);
+      else if (credentialClass(e.fields.reason)) findings.push(`${e.id}: drop withheld, its reason matches a credential pattern (${credentialClass(e.fields.reason)})`);
       else {
         const i = entries.findIndex((x) => x.id === e.id);
         dropped.push({ id: e.id, title: entries[i].title, reason: e.fields.reason });

@@ -12,6 +12,7 @@ import * as G from './gate.js';
 const AGENTS = ['claude', 'codex', 'copilot', 'antigravity'];
 const EVENTS = ['session_start', 'prompt', 'pre_tool'];
 const DOUBLE_RUN_MS = 2000;
+const LOCK_WAIT_MS = 1500; // well inside the adapters' five-second hook timeout
 const MAX_START_CHARS = 1500;
 const STATE_FILES = ['.warden/state.json', '.warden/log.jsonl', '.warden/local.json'];
 const BOARD = (p) => p === 'BOARD.md' || p.startsWith('board/');
@@ -118,8 +119,9 @@ export function render(agent, event, d) {
 
 const deny = (gate, what, why, next) => ({ decision: 'deny', gate, reason: `Warden denied this call. Gate: ${gate}. What: ${what}. Why: ${why}. Next: ${next}` });
 
-function rel(root, p) {
-  const abs = isAbsolute(p) ? p : resolve(root, p);
+// A path relative to the repository. A relative path is resolved against the tool's working directory.
+function rel(root, p, cwd = root) {
+  const abs = isAbsolute(p) ? p : resolve(cwd, p);
   const r = relative(root, abs);
   return r.startsWith('..') || isAbsolute(r) ? abs : r.replace(/\\/g, '/');
 }
@@ -171,7 +173,7 @@ function scopeAllows(scope, p) {
 export function gates(n, w) {
   const { con, state } = w;
   const extra = con?.secretPaths ?? [];
-  const paths = (n.paths ?? []).map((p) => rel(w.root, p));
+  const paths = (n.paths ?? []).map((p) => rel(w.root, p, w.cwd));
   // 3.1 secrets
   if (n.tool_class === 'read') {
     const p = paths.find((x) => G.isSecretPath(x, extra));
@@ -274,6 +276,8 @@ function promptReply(n, w, sid) {
     const reason = m?.[2] ?? '';
     if (!m || !known || reason.length < 15 || reason.split(/\s+/).length < 3)
       return `${SOURCE} the waiver line was not understood, so nothing was stored. The form is: warden waive <rule id or domain key>: <reason of at least three words>. For example: warden waive SEC-05: the app serves only an API with no pages`;
+    const cls = G.credentialClass(reason);
+    if (cls) return `${SOURCE} the waiver line matches a credential pattern (${cls}), so nothing was stored. Ask the developer to type it again without the value.`;
     const id = catalog().ruleById.has(target.toUpperCase()) ? target.toUpperCase() : target.toLowerCase();
     local.session.captured ??= [];
     const h = hash(n.prompt);
@@ -295,7 +299,7 @@ function promptReply(n, w, sid) {
 
 function gotchasReminder(n, w, sid) {
   if (n.agent === 'antigravity') return ''; // its pre-tool output carries no text (Q-13 fallback): skip, do not mark
-  const paths = (n.paths ?? []).map((p) => rel(w.root, p));
+  const paths = (n.paths ?? []).map((p) => rel(w.root, p, w.cwd));
   const s = w.local.session;
   if (s.id !== sid) return '';
   s.gotchas ??= {};
@@ -310,7 +314,16 @@ function gotchasReminder(n, w, sid) {
 
 // ---------- the run ----------
 
-function decide(agent, event, payload, root) {
+// The root hooks.json is the Antigravity registration, but Codex and Copilot may load it as well (specs/hooks.md
+// section 2, double run). Answer in the format of the payload that actually arrived, so whichever run comes first counts.
+function payloadAgent(agent, p) {
+  if (agent !== 'antigravity' || 'conversationId' in p || 'workspacePaths' in p || 'toolCall' in p) return agent;
+  if ('hook_event_name' in p || 'session_id' in p) return 'codex'; // Codex, or Copilot with Claude-compatible names
+  if ('sessionId' in p || 'toolName' in p) return 'copilot';
+  return agent;
+}
+
+function decide(agent, event, payload, root, cwd) {
   const store = new Store(root);
   const con = readConstitution(root);
   return store.transact((tx) => {
@@ -319,18 +332,24 @@ function decide(agent, event, payload, root) {
     const now = new Date();
     local.session.hook_seen = now.toISOString();
     local.session.hook_agent = agent;
+    const n = normalise(agent, event, payload);
+    if (n.tool_class === 'warden') local.session.tool_hook_seen = now.toISOString(); // the liveness waivers read (G.hookActive)
     let state;
+    let warning;
     try {
       state = store.readState();
     } catch (e) {
       local.hook_errors = (local.hook_errors ?? 0) + 1;
       local.hook_error_log = [...(local.hook_error_log ?? []), 'the state file does not parse'].slice(-5);
-      return { decision: 'allow', warning: 'Warden hook: .warden/state.json does not parse; gates are off until it is repaired (see doctor).' };
+      warning = 'Warden hook: .warden/state.json does not parse; the stage gates are off until it is repaired (see doctor).';
+      if (event !== 'pre_tool') return { decision: 'allow', warning };
+      state = null; // no live tier: the secrets, state and waive gates need none (specs/hooks.md section 8)
     }
-    const n = normalise(agent, event, payload);
-    const w = { agent, root, con, state, local };
+    const w = { agent, root, cwd, con, state, local };
     if (event === 'session_start' || event === 'prompt') {
-      const key = event === 'prompt' ? hash(n.prompt ?? '') : '';
+      // The same event of the same native session within two seconds is a double run; another session is not.
+      const native = payload.session_id ?? payload.sessionId ?? payload.conversationId ?? '';
+      const key = hash(`${native}\n${event === 'prompt' ? n.prompt ?? '' : ''}`);
       const last = local.session.last_event;
       if (last && last.event === event && last.hash === key && now - Date.parse(last.at) < DOUBLE_RUN_MS) return { decision: 'allow' };
       local.session.last_event = { event, hash: key, at: now.toISOString() };
@@ -344,12 +363,13 @@ function decide(agent, event, payload, root) {
       return { decision: 'allow', context: promptReply(n, w, local.session.id) };
     }
     const d = gates(n, w);
+    if (warning) d.warning = warning;
     if (d.decision === 'allow' && n.tool_class === 'write') {
       const r = gotchasReminder(n, w, local.session.id);
       if (r) d.context = [d.context, r].filter(Boolean).join('\n');
     }
     return d;
-  });
+  }, { waitMs: LOCK_WAIT_MS });
 }
 
 function readStdin() {
@@ -362,17 +382,18 @@ function readStdin() {
 
 export async function run(args) {
   const [agentArg, eventArg] = args;
-  const agent = AGENTS.includes(agentArg) ? agentArg : 'claude';
+  let agent = AGENTS.includes(agentArg) ? agentArg : 'claude';
   const event = EVENTS.includes(eventArg) ? eventArg : 'pre_tool';
-  let root = null;
+  let root = findRepo(process.cwd()); // so a payload that does not parse is still recorded for doctor
   let d;
   try {
     const raw = readStdin();
     const payload = raw.trim() ? JSON.parse(raw) : {};
+    agent = payloadAgent(agent, payload);
     const cwd = payload.cwd ?? payload.workspacePaths?.[0] ?? process.cwd();
     root = findRepo(cwd);
     if (!root || !existsSync(join(root, '.warden'))) d = event === 'session_start' ? { decision: 'allow', context: OUTSIDE } : { decision: 'allow' };
-    else d = decide(agent, event, payload, root);
+    else d = decide(agent, event, payload, root, resolve(cwd));
   } catch (e) {
     // The catch-all: a broken hook never locks the developer out (specs/hooks.md section 8).
     try {
@@ -381,7 +402,7 @@ export async function run(args) {
           tx.local.hook_errors = (tx.local.hook_errors ?? 0) + 1;
           tx.local.hook_error_log = [...(tx.local.hook_error_log ?? []), String(e?.message ?? e).slice(0, 200)].slice(-5);
           tx.touchLocal();
-        });
+        }, { waitMs: 250 });
       }
     } catch {}
     d = { decision: 'allow', warning: `Warden hook error, call allowed: ${String(e?.message ?? e).slice(0, 200)}` };

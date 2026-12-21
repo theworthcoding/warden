@@ -29,7 +29,7 @@ Carries the agent through one served stage: fetch, read, work, checkpoint, repor
    - Concern: list it in the stage report and keep it in the checkpoint's raw lines; it becomes a board item at `handoff` if it matches no rule.
    - Confirmed: list it in the stage report.
 7. Fill the constitution rows this stage produces and list each change in the report.
-8. Call `checkpoint_record` with `summary`, `lines` (the raw lines that prove it, the adaptation notes, and one line per concern that matched no rule; at most 40 lines and 4,000 characters, else save the log under `.warden/evidence/` and pass `refs`).
+8. Call `checkpoint_record` with `stage`, `summary`, `lines` (the raw lines that prove it, the adaptation notes, and one line per concern that matched no rule; at most 40 lines and 4,000 characters, else save the log under `.warden/evidence/` and pass `refs`).
 9. Show the stage report: one row per rule due with id, level, status and evidence line; counts in numbers; any row that overturns an earlier stage marked with what that stage said; one closing line naming the next stage.
 10. Call `stage_complete`. It refuses while the checkpoint is missing or older than the last serve, a MUST rule of the stage is open, stale or has no second proof (`verify`), a required file is missing, or `warden.md` has gaps (`constitution`). Return to what it names.
 11. Show each COULD rule the reply returns, once, in one line each.

@@ -1,5 +1,5 @@
 // The three probe types (specs/mcp-server.md section 8.4). Free of side effects; no credentials sent.
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, realpathSync } from 'node:fs';
 import { join, resolve, relative, isAbsolute, dirname, basename } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -37,12 +37,19 @@ export function httpBase(probe, con, choice) {
   } catch {
     refuse(`base must be "local", "production" or a URL; got "${choice}".`);
   }
-  if (!allowedHosts(con).has(u.hostname.toLowerCase()))
-    refuse(`The host ${u.hostname} is not allowed. Probes reach only localhost, 127.0.0.1 and the hosts of the constitution's Production URL and Local URL. No connection was opened.`);
+  const host = u.hostname.toLowerCase();
+  if (!allowedHosts(con).has(host)) refuse(notAllowed(u));
+  // An explicit URL obeys the rule's own base: a production-only probe never runs against a local server.
+  const own = new Set(facts.flatMap((f) => [hostOf(con?.facts[f]), ...(f === 'local_url' ? ['localhost', '127.0.0.1'] : [])]).filter(Boolean));
+  if (!own.has(host)) refuse(`This rule's probe targets ${facts.join(' or ')}; the host ${u.hostname} is not the host of ${facts.length > 1 ? 'either' : 'that row'}. Pass ${facts.map((f) => f.replace('_url', '')).join(' or ')} as the base.`);
   return u;
 }
 
-async function fetchOnce(url, budget) {
+const notAllowed = (u) => `The host ${u.hostname} is not allowed. Probes reach only localhost, 127.0.0.1 and the hosts of the constitution's Production URL and Local URL. No connection was opened.`;
+
+// Every request passes here, so the host check covers the final address (a Health path that is a full URL, a redirect).
+async function fetchOnce(url, budget, allowed) {
+  if (!['http:', 'https:'].includes(url.protocol) || !allowed.has(url.hostname.toLowerCase())) refuse(notAllowed(url));
   if (budget.n++ >= MAX_REQUESTS) throw new Error(`more than ${MAX_REQUESTS} requests in one call`);
   return fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'user-agent': 'warden-probe' } });
 }
@@ -51,7 +58,7 @@ async function fetchOnce(url, budget) {
 async function request(url, allowed, budget, notes) {
   let cur = url;
   for (let hop = 0; hop < 5; hop++) {
-    const res = await fetchOnce(cur, budget);
+    const res = await fetchOnce(cur, budget, allowed);
     const loc = res.headers.get('location');
     if (res.status >= 300 && res.status < 400 && loc) {
       const next = new URL(loc, cur);
@@ -127,6 +134,7 @@ export async function runHttp(probe, con, choice) {
       lines.push(`GET ${url.href} -> ${r.res.status}${fails.length ? ' FAIL: ' + fails.join('; ') : ' pass'}`, ...notes, ...shown);
       if (fails.length) pass = false;
     } catch (e) {
+      if (e instanceof Refusal) throw e;
       pass = false;
       lines.push(`GET ${new URL(typeof path === 'string' ? path : '/', target).href} -> could not connect: ${e.cause?.code ?? e.name}: ${e.cause?.message ?? e.message}`, ...notes);
     }
@@ -149,7 +157,14 @@ export function dnsDomain(probe, con, name) {
 export async function runDns(probe, con, name, supplied = {}, resolver = new Resolver()) {
   const domain = dnsDomain(probe, con, name);
   const pickDns = con?.picks?.email?.option?.dns ?? {};
-  const value = (k) => supplied[k] ?? pickDns[k];
+  // "values" fill only what the pick does not list, and a value must be non-empty, so no lookup is skipped or matched trivially.
+  const value = (k) => {
+    const v = pickDns[k] ?? supplied[k];
+    if (v == null) return v;
+    const list = [v].flat();
+    if (!list.length || list.some((x) => typeof x !== 'string' || !x.trim())) refuse(`"${k}" must hold at least one name or value as text.`);
+    return v;
+  };
   const fill = (t) => t.replaceAll('{domain}', domain);
   const lines = [];
   let pass = true;
@@ -159,7 +174,7 @@ export async function runDns(probe, con, name, supplied = {}, resolver = new Res
     if (typeof lk.name === 'string') names = [fill(lk.name)];
     else {
       const v = value(lk.name.pick_dns);
-      if (v == null) refuse(`The email pick does not list "${lk.name.pick_dns}". Pass it in "values" (for example the names the vendor dashboard shows).`);
+      if (v == null) refuse(`The email pick does not list "${lk.name.pick_dns}". Pass it in "values" (for example the names the vendor dashboard shows); it needs at least one name.`);
       names = [v].flat().map(fill);
     }
     for (const n of names) {
@@ -208,6 +223,16 @@ function inside(root, p) {
   return abs;
 }
 
+// The file a "contains" check reads, after links: it must stay inside the repository and off the secrets list.
+function realFile(root, p, extraSecrets) {
+  const realRoot = realpathSync(root);
+  const real = realpathSync(join(root, p));
+  const rel = relative(realRoot, real);
+  if (rel.startsWith('..') || isAbsolute(rel)) refuse(`The path ${p} links to a file outside the repository; a "contains" check on it is refused.`);
+  if (isSecretPath(rel, extraSecrets)) refuse(`The path ${p} links to ${rel}, which is on the secrets list; a "contains" check on it is refused.`);
+  return real;
+}
+
 function glob(root, pattern) {
   const dir = inside(root, dirname(pattern));
   const re = new RegExp(`^${basename(pattern).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
@@ -246,7 +271,8 @@ export function runFile(probe, root, extraSecrets = []) {
         note = p ? `${p} exists` : `none of ${candidates.join(', ') || c.path_glob} exists${c.newer_than_days ? ` newer than ${c.newer_than_days} days` : ''}`;
       } else {
         if (p && isSecretPath(p, extraSecrets)) refuse(`The path ${p} is on the secrets list; a "contains" check on it is refused.`);
-        const body = p ? readFileSync(join(root, p), 'utf8') : '';
+        const real = p && realFile(root, p, extraSecrets);
+        const body = p ? readFileSync(real, 'utf8') : '';
         const missing = (c.patterns ?? []).filter((re) => !new RegExp(re, 'im').test(body));
         ok = Boolean(p) && missing.length === 0;
         note = !p ? `none of ${candidates.join(', ')} exists` : missing.length ? `${p} lacks ${missing.map((m) => `/${m}/`).join(', ')}` : `${p} contains every pattern`;

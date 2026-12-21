@@ -12,13 +12,13 @@ const V = pkg.version;
 const ALLOWED_ROOT_KEYS = ['$schema', 'name', 'version', 'description', 'author', 'homepage',
   'repository', 'license', 'keywords', 'extensions'];
 
-// every command string in a hook file, with the event key it sits under
+// every command string in a hook file, with the event key it sits under and its timeout
 function hookCommands(file) {
   const out = [];
   const walk = (n, event) => {
     if (Array.isArray(n)) n.forEach((x) => walk(x, event));
     else if (n && typeof n === 'object') {
-      for (const k of ['command', 'bash']) if (typeof n[k] === 'string') out.push({ event, command: n[k] });
+      for (const k of ['command', 'bash']) if (typeof n[k] === 'string') out.push({ event, command: n[k], timeout: n.timeout ?? n.timeoutSec });
       for (const [k, v] of Object.entries(n)) if (typeof v === 'object') walk(v, /^[A-Za-z]+$/.test(k) && !['hooks', 'warden'].includes(k) ? k : event);
     }
   };
@@ -71,25 +71,25 @@ test('each MCP entry names server warden and the exact package version, or the p
   assert.equal(json('mcp.json').mcpServers.warden.type, 'stdio');
 });
 
-test('hook files call the shim with the right agent and event, timeout 5', () => {
+test('hook files register each event key with its own shim event and agent, timeout 5', () => {
+  const claudeKeys = { SessionStart: 'session_start', UserPromptSubmit: 'prompt', PreToolUse: 'pre_tool' };
   const cases = {
-    'hooks/hooks.json': ['claude', SHIM_EVENTS],
-    'hooks/codex.json': ['codex', SHIM_EVENTS],
-    'hooks.json': ['antigravity', SHIM_EVENTS],
+    'hooks/hooks.json': ['claude', claudeKeys],
+    'hooks/codex.json': ['codex', claudeKeys],
+    'hooks.json': ['antigravity', { SessionStart: 'session_start', PreInvocation: 'prompt', PreToolUse: 'pre_tool' }],
     // Q-15 fallback: no pre-tool hook on Copilot (fails closed if the command cannot start)
-    'com.github.copilot/hooks/hooks.json': ['copilot', ['session_start', 'prompt']],
+    'com.github.copilot/hooks/hooks.json': ['copilot', { sessionStart: 'session_start', userPromptSubmitted: 'prompt' }],
   };
-  for (const [file, [agent, events]] of Object.entries(cases)) {
+  for (const [file, [agent, keys]] of Object.entries(cases)) {
     const cmds = hookCommands(file);
-    assert.deepEqual(cmds.map((c) => c.command.split(' ').pop()).sort(), [...events].sort(), file);
+    assert.deepEqual(cmds.map((c) => c.event).sort(), Object.keys(keys).sort(), `${file}: one command per event key`);
     for (const c of cmds) {
-      assert.match(c.command, new RegExp(` hook ${agent} (${SHIM_EVENTS.join('|')})$`), file);
+      assert.ok(c.command.endsWith(` hook ${agent} ${keys[c.event]}`), `${file}: ${c.event} runs "${c.command}"`);
+      assert.equal(c.timeout, 5, `${file}: ${c.event} timeout`);
       if (file === 'hooks/hooks.json') assert.ok(c.command.startsWith('node "${CLAUDE_PLUGIN_ROOT}/bin/warden.js"'), file);
       else assert.ok(c.command.startsWith(NPX), file);
     }
   }
-  const raw = [JSON.stringify(json('hooks/hooks.json')), JSON.stringify(json('hooks/codex.json')), JSON.stringify(json('hooks.json'))].join();
-  assert.equal([...raw.matchAll(/"timeout":5/g)].length, 9);
 });
 
 test('no Stop hook anywhere (D-39)', () => {
