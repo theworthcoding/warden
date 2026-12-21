@@ -22,7 +22,7 @@ const CHAR_CAP = 4000;
 
 export function makeContext(cwd = process.cwd()) {
   const root = findRepo(cwd);
-  return { root, store: root ? new Store(root) : null, sessionId: null };
+  return { cwd, root, store: root ? new Store(root) : null, sessionId: null };
 }
 
 // The session this server process belongs to: the hook's, when a hook marked one in the last two minutes,
@@ -820,6 +820,11 @@ export async function callTool(ctx, name, args = {}) {
   let isError = false;
   try {
     if (!tool) refuse(`Unknown tool "${name}". Tools: ${Object.keys(TOOLS).join(', ')}.`);
+    if (!ctx.root && ctx.cwd) {
+      // The folder may have become a repository after this server started (git init in a blank folder).
+      const root = findRepo(ctx.cwd);
+      if (root) Object.assign(ctx, { root, store: new Store(root) });
+    }
     if (!ctx.root && !tool.outsideRepo) refuse('not a git repository. Warden serves only a git work tree; run `git init` or start the agent inside the repository. `doctor` and `init` still work.');
     if (args == null || typeof args !== 'object' || Array.isArray(args)) refuse('Tool input must be an object.');
     const accepted = Object.keys(tool.input);
