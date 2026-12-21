@@ -44,6 +44,8 @@ export function scanInput(input, path = 'input') {
   }
   if (input && typeof input === 'object') {
     for (const [k, v] of Object.entries(input)) {
+      const kcls = credentialClass(k);
+      if (kcls) return { field: 'an input name', cls: kcls };
       const hit = scanInput(v, Array.isArray(input) ? `${path}[${k}]` : k);
       if (hit) return hit;
     }
@@ -66,21 +68,40 @@ const KEY_NAMES = /^id_(rsa|ed25519|ecdsa)(\..*)?$/;
 const TOOL_CREDS = new Set(['.npmrc', '.pypirc', '.netrc', 'auth.json', 'credentials.json']);
 const SECRET_DIRS = new Set(['.aws', '.ssh', '.gnupg', '.kube', '.docker']);
 
+// Case-insensitive: macOS and Windows file systems are, so `.ENV` is `.env` there.
 export function isSecretPath(p, extra = []) {
   if (!p) return false;
-  const norm = String(p).replace(/\\/g, '/').replace(/^\.\//, '');
+  const norm = String(p).replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+  if (/[*?[]/.test(norm)) return globMaySecret(norm, extra);
   const name = basename(norm);
   const parts = norm.split('/');
-  if (name === '.env' || (name.startsWith('.env.') && !/(example|sample|template)$/i.test(name))) return true;
+  if (name === '.env' || (name.startsWith('.env.') && !/(example|sample|template)$/.test(name))) return true;
   if (KEY_EXT.test(name) || KEY_NAMES.test(name)) return true;
   if (TOOL_CREDS.has(name)) return true;
   if (parts.slice(0, -1).some((d) => SECRET_DIRS.has(d))) return true;
   if (norm === 'config/master.key' || norm.endsWith('/config/master.key')) return true;
   if (name.startsWith('secrets.')) return true;
   for (const e of extra) {
-    const x = e.replace(/^\.\//, '');
+    const x = e.replace(/^\.\//, '').toLowerCase();
     if (!x) continue;
     if (x.endsWith('/') ? norm.startsWith(x) || norm.includes(`/${x}`) : norm === x || norm.endsWith(`/${x}`) || name === x) return true;
+  }
+  return false;
+}
+
+// A glob such as `.env*` or `config/*.key`: true when it could match a name on the secrets list.
+// ponytail: tested against sample names, not the file system; a glob that matches only real files elsewhere passes.
+const SECRET_SAMPLES = ['.env', '.env.local', '.env.production', 'id_rsa', 'id_ed25519', 'server.pem', 'server.key', 'cert.p12', 'app.pfx', 'app.jks', 'app.keystore', 'prod.tfvars', '.npmrc', '.pypirc', '.netrc', 'auth.json', 'credentials.json', 'secrets.yml', 'master.key'];
+function globMaySecret(glob, extra) {
+  const dir = glob.includes('/') ? glob.slice(0, glob.lastIndexOf('/') + 1) : '';
+  const base = glob.slice(dir.length);
+  const re = new RegExp(`^${base.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
+  const dirSecret = dir && isSecretPath(`${dir.replace(/[*?[]/g, 'x')}x`, extra);
+  if (dirSecret) return true;
+  if (base.replace(/[*?[\]]/g, '').length < 2) return false; // `*` or `src/*`: too broad to judge
+  for (const name of [...SECRET_SAMPLES, ...extra.map((e) => basename(e.toLowerCase()))]) {
+    if (name.startsWith('.') && !base.startsWith('.')) continue; // the shell does not expand * to dotfiles
+    if (re.test(name)) return true;
   }
   return false;
 }

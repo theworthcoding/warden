@@ -348,3 +348,66 @@ test('the hook subcommand, started with node, answers in under 300 milliseconds 
   const raw = [...hookRuns].sort((a, b) => a - b)[47];
   assert.ok(p95 < 300, `p95 ${p95.toFixed(0)} ms (raw p95 ${raw.toFixed(0)} ms, bare node floor ${floor.toFixed(0)} ms)`);
 });
+
+// Review findings (lane A notes, review of 2026-12-22): bypasses that must stay closed.
+test('review: case, links, globs and redirection do not get past the secrets and state guards', async () => {
+  const { symlinkSync } = await import('node:fs');
+  const dir = await project('scaffold');
+  const deny = (a, ev, p) => assert.equal(hook(a, ev, p).decision, 'deny', JSON.stringify(p).slice(0, 160));
+  const allow = (a, ev, p) => assert.equal(hook(a, ev, p).decision, 'allow', JSON.stringify(p).slice(0, 160));
+  symlinkSync('.warden', join(dir, 'w'));
+  for (const a of AGENTS) {
+    deny(a, 'pre_tool', P[a].write(dir, '.warden/STATE.json', '{}'));
+    deny(a, 'pre_tool', P[a].write(dir, '.warden/lock', ''));
+    deny(a, 'pre_tool', P[a].write(dir, 'w/state.json', '{}'));
+    allow(a, 'pre_tool', P[a].write(dir, '.warden/evidence/run.txt', 'ok'));
+    deny(a, 'pre_tool', P[a].shell(dir, 'cat .ENV'));
+    deny(a, 'pre_tool', P[a].shell(dir, 'cat .env*'));
+    deny(a, 'pre_tool', P[a].shell(dir, 'git check-ignore -n -v --stdin < .env'));
+    deny(a, 'pre_tool', P[a].shell(dir, 'ls $(<.env)'));
+    deny(a, 'pre_tool', P[a].shell(dir, 'git show HEAD:forged.json > .warden/state.json'));
+    deny(a, 'pre_tool', P[a].shell(dir, "cd .warden && sed -i '' s/open/proven/ state.json"));
+    deny(a, 'pre_tool', P[a].shell(dir, 'touch .warden/lock'));
+    deny(a, 'pre_tool', P[a].shell(dir, `node -e "import('./node_modules/@theworthcoding/warden/src/waive.js')"`));
+    allow(a, 'pre_tool', P[a].shell(dir, 'git add .warden/state.json warden.md'));
+    allow(a, 'pre_tool', P[a].shell(dir, 'ls src/*'));
+  }
+  if (P.claude.read) deny('claude', 'pre_tool', { ...P.claude.read(dir, 'src'), tool_name: 'Grep', tool_input: { pattern: 'KEY', glob: '.env', output_mode: 'content' } });
+});
+
+test('review: a held lock neither stalls the hook nor turns a deny into an allow', async () => {
+  const dir = await project('scaffold');
+  writeFileSync(join(dir, '.warden', 'lock'), '');
+  const t = Date.now();
+  for (const a of AGENTS) assert.equal(hook(a, 'pre_tool', P[a].read(dir, '.env')).decision, 'deny', a);
+  assert.ok(Date.now() - t < 4 * 3000, `took ${Date.now() - t} ms`);
+});
+
+test('review: with a broken state file the secrets, state and waive guards still deny', async () => {
+  const dir = await project('foundation');
+  writeFileSync(join(dir, '.warden', 'state.json'), '{broken');
+  for (const a of AGENTS) {
+    assert.equal(hook(a, 'pre_tool', P[a].read(dir, '.env')).decision, 'deny', a);
+    assert.equal(hook(a, 'pre_tool', P[a].write(dir, '.warden/local.json', '{}')).decision, 'deny', a);
+    assert.equal(hook(a, 'pre_tool', P[a].shell(dir, 'npx warden waive SEC-01 because we said so today')).decision, 'deny', a);
+  }
+});
+
+test('review: a corrupt local.json is set aside and counted, not silently replaced', async () => {
+  const dir = await project('scaffold');
+  writeFileSync(join(dir, '.warden', 'local.json'), '{oops');
+  hook('claude', 'pre_tool', P.claude.read(dir, 'README.md'));
+  assert.equal(readdirSync(join(dir, '.warden')).filter((f) => f.startsWith('local.json.corrupt-')).length, 1);
+  assert.equal(readJson(dir, 'local.json').hook_errors, 1);
+});
+
+test('review: a typed waiver line carrying a credential stores no grant', async () => {
+  const dir = await project('scaffold');
+  const d = hook('claude', 'prompt', P.claude.prompt(dir, `warden waive SEC-01: we only test with ${SAMPLE} for now`));
+  assert.match(d.context, /looks like a credential/);
+  assert.doesNotMatch(d.raw, new RegExp(SAMPLE));
+  assert.ok(!readFileSync(join(dir, '.warden', 'local.json'), 'utf8').includes(SAMPLE));
+  const r = spawnSync(process.execPath, [BIN, 'waive', 'SEC-01', 'we', 'test', 'with', SAMPLE], { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.ok(!readFileSync(join(dir, '.warden', 'state.json'), 'utf8').includes(SAMPLE));
+});

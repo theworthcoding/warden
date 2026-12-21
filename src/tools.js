@@ -528,6 +528,8 @@ export function storeWaivers(tx, root, rules, reason, attested, revisit, tool) {
 export function checkReason(reason) {
   if (typeof reason !== 'string' || reason.trim().length < 15 || reason.trim().split(/\s+/).length < 3)
     refuse('A waiver needs a written reason of at least 15 characters and three words, in the developer\'s words.');
+  const cls = G.credentialClass(reason);
+  if (cls) refuse(`The waiver reason contains what looks like a credential (${cls}). Nothing was stored; write the reason without the value.`);
 }
 
 export function waiverTargets(target) {
@@ -564,6 +566,7 @@ T.waiver_record = {
       let attested = 'no';
       if (grant) {
         reason = grant.reason;
+        checkReason(reason);
         attested = 'hook';
         tx.local.grants = live.filter((g) => g !== grant);
         tx.touchLocal();
