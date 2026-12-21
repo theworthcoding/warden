@@ -1,0 +1,130 @@
+[
+  {
+    "id": "git",
+    "label": "Git, and a repository in the working folder",
+    "check": "Git answers its version; the folder is a work tree",
+    "repair": "Install git and run the work from inside a git repository (git init if the folder is new).",
+    "login": false,
+    "first_door": "tier_start"
+  },
+  {
+    "id": "node",
+    "label": "Node 20 or newer",
+    "check": "Node answers its version",
+    "repair": "Install Node 20 or newer from nodejs.org or the version manager the developer uses.",
+    "login": false,
+    "first_door": "tier_start"
+  },
+  {
+    "id": "git_host",
+    "label": "A GitHub account and the gh command line tool, signed in",
+    "check": "gh reports the signed-in account",
+    "repair": "Install the gh command line tool; hand the developer `gh auth login` to run themselves.",
+    "login": true,
+    "first_door": "tier_start"
+  },
+  {
+    "id": "stack_tools",
+    "label": "The stack's runtime and package manager",
+    "check": "Each answers its version",
+    "repair": "Install the stack's runtime and package manager with the developer's yes for each.",
+    "login": false,
+    "first_door": "scaffold"
+  },
+  {
+    "id": "secret_scanner",
+    "label": "gitleaks",
+    "check": "It answers its version",
+    "repair": "Install gitleaks with the developer's yes, using their package manager.",
+    "login": false,
+    "first_door": "scaffold"
+  },
+  {
+    "id": "host",
+    "label": "The hosting account and its command line tool, signed in",
+    "check": "The tool lists the account's projects",
+    "repair": "Sign up for the picked host; install its command line tool; hand the developer its login command.",
+    "login": true,
+    "first_door": "deploy"
+  },
+  {
+    "id": "domain",
+    "label": "A domain name whose DNS the developer can change",
+    "check": "A lookup of the name's nameservers answers; the developer confirms access",
+    "repair": "The developer buys or names a domain whose DNS they can change, and confirms access.",
+    "login": false,
+    "first_door": "deploy"
+  },
+  {
+    "id": "object_storage",
+    "label": "A private bucket outside the host",
+    "check": "Listing the bucket succeeds",
+    "repair": "Create a private bucket outside the host with the developer's yes; hand over any login.",
+    "login": true,
+    "first_door": "deploy"
+  },
+  {
+    "id": "error_tracker",
+    "label": "The error tracker account, project and command line tool or MCP server",
+    "check": "A project list call succeeds",
+    "repair": "Create the error tracker organisation and project in the constitution's data region; hand over the login.",
+    "login": true,
+    "first_door": "deploy"
+  },
+  {
+    "id": "analytics",
+    "label": "The analytics project",
+    "check": "A project read call succeeds",
+    "repair": "Create the analytics project in the constitution's data region; hand over the login.",
+    "login": true,
+    "first_door": "product"
+  },
+  {
+    "id": "email",
+    "label": "The email vendor account with the sending domain added",
+    "check": "The domain list call returns the domain",
+    "repair": "Create the email vendor account and add the sending domain; the developer adds or approves the DNS records.",
+    "login": true,
+    "first_door": "product"
+  },
+  {
+    "id": "payments",
+    "label": "The payment gateway account in test mode, and its command line tool where one exists",
+    "check": "A test-mode account read succeeds",
+    "repair": "Create the payment gateway account in test mode and install its command line tool where one exists; hand over the login.",
+    "login": true,
+    "first_door": "product"
+  },
+  {
+    "id": "browser",
+    "label": "A headless Chromium the scanners can drive",
+    "check": "The browser answers its version",
+    "repair": "Install a headless Chromium the scanners can drive, with the developer's yes.",
+    "login": false,
+    "first_door": "surface"
+  },
+  {
+    "id": "uptime",
+    "label": "The uptime monitor account",
+    "check": "A monitor list call succeeds",
+    "repair": "Create the uptime monitor account; hand over the login.",
+    "login": true,
+    "first_door": "operate"
+  },
+  {
+    "id": "search_console",
+    "label": "A Search Console property for the domain",
+    "check": "The developer confirms ownership is verified",
+    "repair": "The developer adds a Search Console property for the domain and verifies ownership.",
+    "login": true,
+    "first_door": null
+  },
+  {
+    "id": "vendor_mcp",
+    "label": "The MCP server of a picked vendor",
+    "check": "The agent lists the server's tools",
+    "repair": "Offer once to install the picked vendor's MCP server; the developer signs in to it.",
+    "login": true,
+    "first_door": null
+  }
+]

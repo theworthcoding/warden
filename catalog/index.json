@@ -1,0 +1,114 @@
+{
+  "catalog_version": "1.0.0",
+  "tiers": [
+    {
+      "key": "bootstrap",
+      "when": "A new app: an empty repository or a fresh scaffold with no product code",
+      "stages": [
+        "interview",
+        "stack",
+        "constitution",
+        "scaffold",
+        "provision",
+        "foundation",
+        "deploy",
+        "product",
+        "surface",
+        "operate",
+        "verify",
+        "handoff"
+      ],
+      "capabilities": [
+        "git",
+        "node",
+        "git_host"
+      ]
+    }
+  ],
+  "domains": [
+    {
+      "key": "auth",
+      "prefix": "AUTH",
+      "name": "Authentication and authorization",
+      "procedure": "auth"
+    },
+    {
+      "key": "analytics",
+      "prefix": "ANA",
+      "name": "Product analytics",
+      "procedure": "analytics"
+    },
+    {
+      "key": "integrations",
+      "prefix": "INT",
+      "name": "Third-party integrations",
+      "procedure": "integrations"
+    },
+    {
+      "key": "logging",
+      "prefix": "LOG",
+      "name": "Logging and error tracking",
+      "procedure": "logging"
+    },
+    {
+      "key": "security",
+      "prefix": "SEC",
+      "name": "Security baseline",
+      "procedure": "security"
+    },
+    {
+      "key": "performance",
+      "prefix": "PERF",
+      "name": "Performance",
+      "procedure": "performance"
+    },
+    {
+      "key": "ui",
+      "prefix": "UI",
+      "name": "UI, design system and accessibility",
+      "procedure": "ui"
+    },
+    {
+      "key": "payments",
+      "prefix": "PAY",
+      "name": "Payments and billing",
+      "procedure": "payments"
+    },
+    {
+      "key": "email",
+      "prefix": "EML",
+      "name": "Transactional email",
+      "procedure": "email"
+    },
+    {
+      "key": "ship",
+      "prefix": "SHIP",
+      "name": "Ship",
+      "procedure": "ship"
+    },
+    {
+      "key": "ops",
+      "prefix": "OPS",
+      "name": "Operate",
+      "procedure": "ops"
+    },
+    {
+      "key": "legal",
+      "prefix": "LEG",
+      "name": "Legal",
+      "procedure": "legal"
+    },
+    {
+      "key": "growth",
+      "prefix": "GRO",
+      "name": "Growth",
+      "procedure": "growth"
+    },
+    {
+      "key": "bugs",
+      "prefix": "BUG",
+      "name": "Bug solving and operations readiness",
+      "procedure": "bugs"
+    }
+  ]
+}

@@ -1,0 +1,332 @@
+[
+  {
+    "key": "interview",
+    "instructions": "stage/interview",
+    "produces": [
+      "The product brief: the seven answers stored in the checkpoint"
+    ],
+    "reports": [
+      "question",
+      "answer"
+    ],
+    "receives": [],
+    "procedures": [],
+    "capabilities": [],
+    "write_scope": "none",
+    "developer_stop": true
+  },
+  {
+    "key": "stack",
+    "instructions": "stage/stack",
+    "produces": [
+      "The confirmed stack",
+      "The run command",
+      "The test command",
+      "The lint command"
+    ],
+    "reports": [
+      "tool",
+      "version",
+      "capability status"
+    ],
+    "receives": [
+      "interview"
+    ],
+    "procedures": [],
+    "capabilities": [],
+    "write_scope": "none",
+    "developer_stop": true
+  },
+  {
+    "key": "constitution",
+    "instructions": "stage/constitution",
+    "produces": [
+      "warden.md, approved by the developer, with one pick per domain",
+      "An acceptance date on every pick with a cost or a fee"
+    ],
+    "reports": [
+      "domain",
+      "pick",
+      "kind",
+      "cost now",
+      "first paid step",
+      "growth trigger",
+      "exit path"
+    ],
+    "receives": [
+      "interview",
+      "stack"
+    ],
+    "procedures": [],
+    "capabilities": [],
+    "write_scope": "warden",
+    "required_files": [
+      "warden.md"
+    ],
+    "developer_stop": true
+  },
+  {
+    "key": "scaffold",
+    "instructions": "stage/scaffold",
+    "produces": [
+      "A repository with green CI: lint, tests, secret scan, dependency scan and container build"
+    ],
+    "reports": [
+      "rule id",
+      "level",
+      "status",
+      "evidence line"
+    ],
+    "receives": [],
+    "procedures": [],
+    "capabilities": [
+      "stack_tools"
+    ],
+    "write_scope": "repo",
+    "developer_stop": false
+  },
+  {
+    "key": "provision",
+    "instructions": "stage/provision",
+    "produces": [
+      "The capability table",
+      "The names of the environment variables registered in the example file"
+    ],
+    "reports": [
+      "capability",
+      "status",
+      "price",
+      "detail"
+    ],
+    "receives": [],
+    "procedures": [],
+    "capabilities": [],
+    "write_scope": "repo",
+    "developer_stop": true
+  },
+  {
+    "key": "foundation",
+    "instructions": "stage/foundation",
+    "produces": [
+      "An app that is safe to put on the internet"
+    ],
+    "reports": [
+      "rule id",
+      "level",
+      "status",
+      "evidence line"
+    ],
+    "receives": [
+      "scaffold"
+    ],
+    "procedures": [
+      {
+        "key": "security",
+        "label": "Security baseline"
+      },
+      {
+        "key": "logging",
+        "label": "Logging and error tracking"
+      },
+      {
+        "key": "bugs",
+        "label": "Bug solving and operations readiness"
+      },
+      {
+        "key": "ops",
+        "label": "Operate"
+      }
+    ],
+    "capabilities": [],
+    "write_scope": "repo",
+    "developer_stop": false
+  },
+  {
+    "key": "deploy",
+    "instructions": "stage/deploy",
+    "produces": [
+      "The production address, written to the constitution"
+    ],
+    "reports": [
+      "rule id",
+      "level",
+      "status",
+      "evidence line"
+    ],
+    "receives": [
+      "foundation"
+    ],
+    "procedures": [],
+    "capabilities": [],
+    "write_scope": "repo",
+    "developer_stop": true
+  },
+  {
+    "key": "product",
+    "instructions": "stage/product",
+    "produces": [
+      "A product skeleton a customer could sign up to and pay for"
+    ],
+    "reports": [
+      "rule id",
+      "level",
+      "status",
+      "evidence line"
+    ],
+    "receives": [
+      "deploy"
+    ],
+    "procedures": [
+      {
+        "key": "ui",
+        "label": "UI, design system and accessibility"
+      },
+      {
+        "key": "auth",
+        "label": "Authentication and authorization"
+      },
+      {
+        "key": "email",
+        "label": "Transactional email"
+      },
+      {
+        "key": "payments",
+        "label": "Payments and billing"
+      },
+      {
+        "key": "integrations",
+        "label": "Third-party integrations"
+      },
+      {
+        "key": "analytics",
+        "label": "Product analytics"
+      },
+      {
+        "key": "ship",
+        "label": "Ship"
+      }
+    ],
+    "capabilities": [],
+    "write_scope": "repo",
+    "developer_stop": false
+  },
+  {
+    "key": "surface",
+    "instructions": "stage/surface",
+    "produces": [
+      "Public pages ready for visitors and crawlers"
+    ],
+    "reports": [
+      "rule id",
+      "level",
+      "status",
+      "evidence line"
+    ],
+    "receives": [
+      "product"
+    ],
+    "procedures": [
+      {
+        "key": "performance",
+        "label": "Performance"
+      },
+      {
+        "key": "ui",
+        "label": "UI, design system and accessibility"
+      },
+      {
+        "key": "legal",
+        "label": "Legal"
+      },
+      {
+        "key": "growth",
+        "label": "Growth"
+      }
+    ],
+    "capabilities": [],
+    "write_scope": "repo",
+    "developer_stop": false
+  },
+  {
+    "key": "operate",
+    "instructions": "stage/operate",
+    "produces": [
+      "An app that tells its developer when it breaks"
+    ],
+    "reports": [
+      "rule id",
+      "level",
+      "status",
+      "evidence line"
+    ],
+    "receives": [
+      "deploy",
+      "product"
+    ],
+    "procedures": [
+      {
+        "key": "ops",
+        "label": "Operate"
+      },
+      {
+        "key": "ship",
+        "label": "Ship"
+      },
+      {
+        "key": "bugs",
+        "label": "Bug solving and operations readiness"
+      }
+    ],
+    "capabilities": [],
+    "write_scope": "repo",
+    "required_files": [
+      "RUNBOOK.md"
+    ],
+    "developer_stop": true
+  },
+  {
+    "key": "verify",
+    "instructions": "stage/verify",
+    "produces": [
+      "The verified rule table: a second proof for every MUST rule, newer than this stage's serve"
+    ],
+    "reports": [
+      "rule id",
+      "level",
+      "first proof by",
+      "second proof",
+      "status"
+    ],
+    "receives": [],
+    "procedures": [],
+    "capabilities": [],
+    "write_scope": "repo",
+    "developer_stop": false
+  },
+  {
+    "key": "handoff",
+    "instructions": "stage/handoff",
+    "produces": [
+      "The final report listing every rule id exactly once",
+      "The owed list",
+      "A board whose Next list is ready to work"
+    ],
+    "reports": [
+      "rule id",
+      "level",
+      "status",
+      "evidence or waiver line"
+    ],
+    "receives": [
+      "interview",
+      "constitution",
+      "product",
+      "surface",
+      "operate"
+    ],
+    "procedures": [],
+    "capabilities": [],
+    "write_scope": "repo",
+    "developer_stop": true
+  }
+]

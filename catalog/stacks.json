@@ -1,0 +1,62 @@
+{
+  "signals": [
+    {
+      "manifest": "composer.json",
+      "names": [
+        "laravel/framework"
+      ],
+      "framework": "Laravel",
+      "language": "PHP"
+    },
+    {
+      "manifest": "Gemfile",
+      "names": [
+        "rails"
+      ],
+      "framework": "Rails",
+      "language": "Ruby"
+    },
+    {
+      "manifest": [
+        "pyproject.toml",
+        "requirements.txt"
+      ],
+      "names": [
+        "django"
+      ],
+      "framework": "Django",
+      "language": "Python"
+    },
+    {
+      "manifest": "package.json",
+      "names": [
+        "next"
+      ],
+      "framework": "Next.js",
+      "language": "TypeScript"
+    },
+    {
+      "manifest": "package.json",
+      "names": [
+        "@sveltejs/kit"
+      ],
+      "framework": "SvelteKit",
+      "language": "TypeScript"
+    }
+  ],
+  "other_manifest": "The agent names what it found and asks the developer to confirm. An unlisted stack is accepted.",
+  "default": {
+    "rule": "With no preference, the mainstream full-stack framework of the language the developer reads; with no language, Next.js with TypeScript",
+    "by_language": {
+      "PHP": "Laravel",
+      "Ruby": "Rails",
+      "Python": "Django",
+      "TypeScript": "Next.js",
+      "JavaScript": "Next.js"
+    },
+    "no_language": {
+      "framework": "Next.js",
+      "language": "TypeScript"
+    }
+  }
+}

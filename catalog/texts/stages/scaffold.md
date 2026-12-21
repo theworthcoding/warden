@@ -1,0 +1,11 @@
+# Stage 4 of 12: scaffold
+
+**Read:** the stack rows of `warden.md`.
+
+**Do:** run the stack's official generator. Set up the git-ignore file, the example environment file, the secret scanner, the commit hook, lint and tests. Create the remote repository. Add the CI workflow with lint, tests, secret scan, dependency scan and container build.
+
+**Ask:** one yes to create the remote repository, and the developer's commit rule (whether the agent may commit and push without asking). Write the commit rule to `warden.md`.
+
+**Prove:** rules SEC-01, SEC-02, SEC-03, SEC-07, SHIP-01 and SHIP-02, each through `warden-prove`.
+
+**Hand on:** a repository with green CI.

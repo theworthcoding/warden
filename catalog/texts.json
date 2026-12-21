@@ -1,0 +1,14 @@
+{
+  "stage/interview": "texts/stages/interview.md",
+  "stage/stack": "texts/stages/stack.md",
+  "stage/constitution": "texts/stages/constitution.md",
+  "stage/scaffold": "texts/stages/scaffold.md",
+  "stage/provision": "texts/stages/provision.md",
+  "stage/foundation": "texts/stages/foundation.md",
+  "stage/deploy": "texts/stages/deploy.md",
+  "stage/product": "texts/stages/product.md",
+  "stage/surface": "texts/stages/surface.md",
+  "stage/operate": "texts/stages/operate.md",
+  "stage/verify": "texts/stages/verify.md",
+  "stage/handoff": "texts/stages/handoff.md"
+}

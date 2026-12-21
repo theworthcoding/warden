@@ -1,0 +1,1016 @@
+{
+  "auth": {
+    "domain": "auth",
+    "reason": "Reason: a library that stores users in the app's own database has no per-user bill and nothing to migrate. A hosted provider earns its place only when single sign-on is needed, because building that alone takes weeks. Accounts: none for the blessed pick.",
+    "options": [
+      {
+        "id": "stack-auth-library",
+        "kind": "blessed",
+        "name": "The stack's standard auth library: the Laravel starter kit with Fortify; Devise on Rails; django-allauth on Django; Better Auth on Next.js and SvelteKit",
+        "when": "Unless the fallback's condition holds",
+        "cost_now": "0",
+        "first_paid_step": "None",
+        "growth_trigger": "None",
+        "exit_path": "Users and password hashes are in the app's own database",
+        "capabilities": [],
+        "vendor_keys": [
+          "laravel-fortify",
+          "devise",
+          "django-allauth",
+          "better-auth"
+        ],
+        "flags": {
+          "stores_passwords": true
+        }
+      },
+      {
+        "id": "workos-authkit",
+        "kind": "fallback",
+        "name": "WorkOS AuthKit",
+        "when": "The stack has no maintained auth library, or business customers need single sign-on within three months",
+        "cost_now": "0 up to 1 million monthly active users",
+        "first_paid_step": "Per single sign-on connection; price UNVERIFIED",
+        "growth_trigger": "The first customer that asks for single sign-on",
+        "exit_path": "User export through the API; password hash export UNVERIFIED",
+        "capabilities": [],
+        "vendor_keys": [
+          "workos"
+        ],
+        "flags": {
+          "stores_passwords": false,
+          "personal_data": true
+        }
+      }
+    ]
+  },
+  "analytics": {
+    "domain": "analytics",
+    "reason": "Reason: PostHog's one account also gives feature flags, funnels and a cookieless mode, which removes three other vendors. Account: a PostHog project in the data region from the constitution, asked at `provision`.",
+    "options": [
+      {
+        "id": "posthog",
+        "kind": "blessed",
+        "name": "PostHog Cloud",
+        "when": "Unless the fallback's condition holds",
+        "cost_now": "0 up to 1 million events a month",
+        "first_paid_step": "Usage pricing above the free amounts; unit price UNVERIFIED",
+        "growth_trigger": "More than 1 million events a month",
+        "exit_path": "Open source and self-hostable (`model knowledge`); events export through the API",
+        "capabilities": [
+          "analytics"
+        ],
+        "vendor_keys": [
+          "posthog"
+        ],
+        "flags": {
+          "personal_data": true
+        }
+      },
+      {
+        "id": "mixpanel",
+        "kind": "fallback",
+        "name": "Mixpanel",
+        "when": "The developer already uses it, or PostHog is refused",
+        "cost_now": "0 up to 1 million events a month",
+        "first_paid_step": "UNVERIFIED",
+        "growth_trigger": "More than 1 million events a month",
+        "exit_path": "Raw event export through the API (`model knowledge`)",
+        "capabilities": [
+          "analytics"
+        ],
+        "vendor_keys": [
+          "mixpanel"
+        ],
+        "flags": {
+          "personal_data": true
+        }
+      }
+    ]
+  },
+  "integrations": {
+    "domain": "integrations",
+    "reason": "Reason: a queue in the database the app already has adds no service and no account. INT-01 and INT-02 apply when any pick sends webhooks, which payments and email picks do. Accounts: none for the blessed pick.",
+    "options": [
+      {
+        "id": "stack-queue",
+        "kind": "blessed",
+        "name": "Verify, queue and retry on the stack's own database-backed queue",
+        "when": "The stack runs a worker process",
+        "cost_now": "0",
+        "first_paid_step": "None",
+        "growth_trigger": "Queue wait over one minute at normal load",
+        "exit_path": "It is the app's own code",
+        "capabilities": [],
+        "vendor_keys": [],
+        "practice": true,
+        "flags": {}
+      },
+      {
+        "id": "upstash-qstash",
+        "kind": "fallback",
+        "name": "Upstash QStash",
+        "when": "The deploy has no worker process",
+        "cost_now": "0 up to 1,000 messages a day",
+        "first_paid_step": "Usage pricing; unit price UNVERIFIED",
+        "growth_trigger": "More than 1,000 messages a day",
+        "exit_path": "It delivers plain HTTP calls; any queue can replace it",
+        "capabilities": [],
+        "vendor_keys": [
+          "upstash-qstash"
+        ],
+        "flags": {}
+      }
+    ]
+  },
+  "logging": {
+    "domain": "logging",
+    "reason": "Reason: Sentry's free plan also includes one uptime monitor and one cron monitor, so one account covers three domains. Account: a Sentry organisation and project in the constitution's data region, asked at `provision`.",
+    "options": [
+      {
+        "id": "sentry",
+        "kind": "blessed",
+        "name": "Sentry",
+        "when": "Unless the fallback's condition holds",
+        "cost_now": "0: 5,000 errors a month, one user",
+        "first_paid_step": "The Team plan; price UNVERIFIED",
+        "growth_trigger": "More than 5,000 errors a month, or a second person",
+        "exit_path": "The Sentry SDK also reports to Bugsink (`read`) and GlitchTip (`model knowledge`), which can be self-hosted",
+        "capabilities": [
+          "error_tracker"
+        ],
+        "vendor_keys": [
+          "sentry"
+        ],
+        "flags": {
+          "personal_data": true
+        }
+      },
+      {
+        "id": "posthog-error-tracking",
+        "kind": "fallback",
+        "name": "PostHog error tracking",
+        "when": "The developer refuses another account",
+        "cost_now": "0 up to 100,000 exceptions a month",
+        "first_paid_step": "Usage pricing; UNVERIFIED",
+        "growth_trigger": "More than 100,000 exceptions a month",
+        "exit_path": "Same as PostHog",
+        "capabilities": [
+          "error_tracker"
+        ],
+        "vendor_keys": [
+          "posthog"
+        ],
+        "flags": {
+          "personal_data": true
+        }
+      }
+    ]
+  },
+  "security": {
+    "domain": "security",
+    "reason": "Reason: every item here is a framework setting or a free scanner, so the only cost is knowing to turn it on. Accounts: none. Tool: gitleaks, asked at the door of `scaffold`.",
+    "options": [
+      {
+        "id": "scanners-and-stack-settings",
+        "kind": "blessed",
+        "name": "gitleaks on commit and in CI; OSV-Scanner in CI; the stack's own rate limiter, security headers and anti-forgery protection",
+        "when": "Always",
+        "cost_now": "0",
+        "first_paid_step": "None",
+        "growth_trigger": "None",
+        "exit_path": "Open-source tools and framework settings",
+        "capabilities": [
+          "secret_scanner"
+        ],
+        "vendor_keys": [
+          "gitleaks",
+          "osv-scanner"
+        ],
+        "flags": {}
+      },
+      {
+        "id": "cloudflare-free",
+        "kind": "fallback",
+        "name": "Cloudflare Free in front of the app for rate limiting and a managed rule set",
+        "when": "The stack has no rate limiter, or the app is under attack",
+        "cost_now": "0",
+        "first_paid_step": "UNVERIFIED",
+        "growth_trigger": "Abuse the app's own limiter cannot absorb",
+        "exit_path": "A DNS change removes it",
+        "capabilities": [
+          "domain"
+        ],
+        "vendor_keys": [
+          "cloudflare"
+        ],
+        "flags": {
+          "personal_data": true
+        }
+      }
+    ]
+  },
+  "performance": {
+    "domain": "performance",
+    "reason": "Reason: a budget that fails the build is the only performance practice that survives a busy week. Budget defaults: largest contentful paint at most 2.5 seconds, layout shift at most 0.1, total blocking time at most 200 milliseconds, on the tool's simulated mobile profile; these are the published \"good\" thresholds (`model knowledge`). Accounts: none.",
+    "options": [
+      {
+        "id": "lighthouse-ci",
+        "kind": "blessed",
+        "name": "Lighthouse CI budgets in the pipeline; the stack's own guard against one query per row",
+        "when": "Always",
+        "cost_now": "0",
+        "first_paid_step": "None",
+        "growth_trigger": "None",
+        "exit_path": "Open-source tools",
+        "capabilities": [
+          "browser"
+        ],
+        "vendor_keys": [
+          "lighthouse-ci"
+        ],
+        "flags": {}
+      },
+      {
+        "id": "lighthouse-by-hand",
+        "kind": "fallback",
+        "name": "Lighthouse run by hand before each release",
+        "when": "CI cannot run a browser",
+        "cost_now": "0",
+        "first_paid_step": "None",
+        "growth_trigger": "None",
+        "exit_path": "None needed",
+        "capabilities": [
+          "browser"
+        ],
+        "vendor_keys": [
+          "lighthouse-ci"
+        ],
+        "flags": {}
+      }
+    ]
+  },
+  "ui": {
+    "domain": "ui",
+    "reason": "Reason: both give a token-based design system with accessible defaults for no money, and shadcn/ui leaves the code in the repository, so there is no library to outgrow. Accounts: none. Tool: a headless browser, asked at `provision`, needed from `surface`.",
+    "options": [
+      {
+        "id": "tailwind-shadcn",
+        "kind": "blessed",
+        "name": "Tailwind CSS with shadcn/ui components; axe-core for accessibility checks",
+        "when": "The front end is React",
+        "cost_now": "0",
+        "first_paid_step": "None",
+        "growth_trigger": "None",
+        "exit_path": "The components are copied into the repository and owned by it",
+        "capabilities": [
+          "browser"
+        ],
+        "vendor_keys": [
+          "tailwindcss",
+          "shadcn-ui",
+          "axe-core"
+        ],
+        "flags": {}
+      },
+      {
+        "id": "tailwind-daisyui",
+        "kind": "fallback",
+        "name": "Tailwind CSS with daisyUI; axe-core",
+        "when": "The front end is server-rendered templates or Svelte",
+        "cost_now": "0",
+        "first_paid_step": "None",
+        "growth_trigger": "None",
+        "exit_path": "Plain CSS classes",
+        "capabilities": [
+          "browser"
+        ],
+        "vendor_keys": [
+          "tailwindcss",
+          "daisyui",
+          "axe-core"
+        ],
+        "flags": {}
+      }
+    ]
+  },
+  "email": {
+    "domain": "email",
+    "reason": "Reason: Resend has official SDKs for every common stack, bounce and complaint webhooks, and a readable log, on a free plan that allows a real launch. Account: Resend with the sending domain added, asked at `provision`; the developer adds the DNS records or approves them.",
+    "options": [
+      {
+        "id": "resend",
+        "kind": "blessed",
+        "name": "Resend",
+        "when": "Unless the fallback's condition holds",
+        "cost_now": "0: 3,000 messages a month, 100 a day",
+        "first_paid_step": "The first paid plan; price UNVERIFIED",
+        "growth_trigger": "More than 100 messages a day",
+        "exit_path": "It accepts SMTP, so any provider can replace it by changing settings",
+        "capabilities": [
+          "email",
+          "domain"
+        ],
+        "vendor_keys": [
+          "resend"
+        ],
+        "dns": {
+          "send_subdomain": "send",
+          "spf_include": "include:amazonses.com",
+          "dkim_selector": "resend"
+        },
+        "flags": {
+          "sends_webhooks": true,
+          "personal_data": true
+        }
+      },
+      {
+        "id": "amazon-ses",
+        "kind": "fallback",
+        "name": "Amazon SES",
+        "when": "The developer already has an AWS account, or volume makes price decisive",
+        "cost_now": "About 0.10 US dollars per 1,000 messages; free allowance UNVERIFIED",
+        "first_paid_step": "None",
+        "growth_trigger": "None",
+        "exit_path": "SMTP",
+        "capabilities": [
+          "email",
+          "domain"
+        ],
+        "vendor_keys": [
+          "amazon-ses"
+        ],
+        "dns": {
+          "send_subdomain": null,
+          "spf_include": "include:amazonses.com",
+          "dkim_selector": null
+        },
+        "flags": {
+          "sends_webhooks": true,
+          "personal_data": true
+        }
+      }
+    ]
+  },
+  "ship": {
+    "domain": "ship",
+    "reason": "One codebase, one deploy unit. The worker is the same code with another start command. Reason: a solo developer cannot operate several services, and the free plan holds exactly three: app, worker, database. Managed platform first, own server later. Reason: before revenue the developer's time is the scarce thing; patching a server is not a good use of it. The move-out target exists so the choice can be reversed. The database lives on the same platform. Reason: one account, private networking and one bill. A separate database vendor is an Extra services row with a reason. Backups do not depend on the host. A scheduled CI job dumps the database every night to the bucket. Reason: a backup held by the vendor that lost the data is not a backup, and the platform's own scheduled backups are a paid feature. No cache server or search server until a measurement asks for one. Reason: each is another service to run and pay for, and the database covers both at this size.",
+    "options": [
+      {
+        "id": "railway",
+        "kind": "blessed",
+        "name": "GitHub Actions for CI and the nightly backup job; one Railway project holding the app, its worker and Postgres; database dumps to a private Cloudflare R2 bucket; PostHog feature flags",
+        "when": "Unless the fallback's condition holds",
+        "cost_now": "0: Railway's free plan with monthly credits; R2's free 10 GB",
+        "first_paid_step": "Railway Hobby at 5 US dollars a month",
+        "growth_trigger": "The first paying customer, or the free plan's sleep or credit limit is hit",
+        "exit_path": "The container image from SHIP-02 and the database dump run on any host",
+        "capabilities": [
+          "git_host",
+          "host",
+          "object_storage",
+          "analytics"
+        ],
+        "vendor_keys": [
+          "github",
+          "railway",
+          "cloudflare-r2",
+          "posthog"
+        ],
+        "deploy_patterns": [
+          "\\brailway\\s+(up|redeploy)\\b"
+        ],
+        "flags": {
+          "personal_data": true
+        }
+      },
+      {
+        "id": "render",
+        "kind": "fallback",
+        "name": "Render, same shape",
+        "when": "Railway is unavailable to the developer or its free plan terms rule out the product",
+        "cost_now": "Paid from the first day: its free database is deleted after 30 days",
+        "first_paid_step": "Paid Postgres from 6 US dollars a month, worker from 7",
+        "growth_trigger": "n/a",
+        "exit_path": "Same",
+        "capabilities": [
+          "git_host",
+          "host",
+          "object_storage",
+          "analytics"
+        ],
+        "vendor_keys": [
+          "github",
+          "render",
+          "cloudflare-r2",
+          "posthog"
+        ],
+        "deploy_patterns": [
+          "\\brender\\s+deploys\\s+create\\b"
+        ],
+        "flags": {
+          "personal_data": true
+        }
+      },
+      {
+        "id": "coolify",
+        "kind": "move_out",
+        "name": "One rented server running Coolify",
+        "when": "Monthly platform cost passes about 25 US dollars, or the developer wants one fixed bill",
+        "cost_now": "A small server at about 6 euros a month; availability UNVERIFIED",
+        "first_paid_step": "n/a",
+        "growth_trigger": "n/a",
+        "exit_path": "It runs the same container image and restores the same dump",
+        "capabilities": [
+          "git_host",
+          "host",
+          "object_storage",
+          "analytics"
+        ],
+        "vendor_keys": [
+          "coolify",
+          "github",
+          "cloudflare-r2",
+          "posthog"
+        ],
+        "deploy_patterns": [
+          "/api/v1/deploy\\b"
+        ],
+        "flags": {
+          "personal_data": true
+        }
+      }
+    ]
+  },
+  "ops": {
+    "domain": "ops",
+    "reason": "Reason: the monitor lives in the account the developer already opens for errors, so a downtime alert and its cause are one click apart. The check interval of Sentry's free monitor is UNVERIFIED; if it is longer than the five minutes OPS-02 needs, the fallback is used, whose five-minute interval was read. Account: the Sentry account from the logging domain.",
+    "options": [
+      {
+        "id": "sentry-monitors",
+        "kind": "blessed",
+        "name": "Sentry's uptime monitor and cron monitor; `RUNBOOK.md` in the repository",
+        "when": "Unless the fallback's condition holds",
+        "cost_now": "0: one of each on the free plan",
+        "first_paid_step": "The Sentry Team plan; price UNVERIFIED",
+        "growth_trigger": "A second address or job needs watching",
+        "exit_path": "Monitors are settings; nothing to migrate",
+        "capabilities": [
+          "uptime"
+        ],
+        "vendor_keys": [
+          "sentry"
+        ],
+        "flags": {}
+      },
+      {
+        "id": "uptimerobot",
+        "kind": "fallback",
+        "name": "UptimeRobot",
+        "when": "Sentry is not the error tracker, or more than one monitor is needed",
+        "cost_now": "0: 50 monitors at five-minute checks, commercial use allowed",
+        "first_paid_step": "UNVERIFIED",
+        "growth_trigger": "Checks faster than five minutes are needed",
+        "exit_path": "Same",
+        "capabilities": [
+          "uptime"
+        ],
+        "vendor_keys": [
+          "uptimerobot"
+        ],
+        "flags": {}
+      }
+    ]
+  },
+  "legal": {
+    "domain": "legal",
+    "reason": "Reason: a policy that names the real vendors and data is more honest than a template, and removing non-essential cookies removes the banner. Warden states on every draft that it is a draft, ships no third-party legal text, and never calls the result legal advice. Accounts: none.",
+    "options": [
+      {
+        "id": "drafted-pages",
+        "kind": "blessed",
+        "name": "Pages drafted by Warden from the constitution's facts and Picks table; analytics in cookieless mode, so no consent banner is needed",
+        "when": "Unless the fallback's condition holds",
+        "cost_now": "0",
+        "first_paid_step": "A lawyer's review, on the owed list",
+        "growth_trigger": "Before the first paying customer or the first business contract",
+        "exit_path": "The pages are files in the repository",
+        "capabilities": [],
+        "vendor_keys": [],
+        "practice": true,
+        "flags": {}
+      },
+      {
+        "id": "vanilla-cookieconsent",
+        "kind": "fallback",
+        "name": "A consent banner with vanilla-cookieconsent",
+        "when": "Any non-essential cookie or tracker exists",
+        "cost_now": "0",
+        "first_paid_step": "None",
+        "growth_trigger": "None",
+        "exit_path": "Open-source library",
+        "capabilities": [],
+        "vendor_keys": [
+          "vanilla-cookieconsent"
+        ],
+        "flags": {}
+      }
+    ]
+  },
+  "growth": {
+    "domain": "growth",
+    "reason": "Reason: early growth work is being findable and measuring the first-run path; both are free. Accounts: Google Search Console, asked at `surface` and never a stage door.",
+    "options": [
+      {
+        "id": "native-seo-search-console",
+        "kind": "blessed",
+        "name": "The stack's own meta tags, sitemap and robots file; Google Search Console; a PostHog funnel",
+        "when": "Always",
+        "cost_now": "0",
+        "first_paid_step": "None",
+        "growth_trigger": "None",
+        "exit_path": "Standard files",
+        "capabilities": [
+          "search_console",
+          "analytics"
+        ],
+        "vendor_keys": [
+          "google-search-console",
+          "posthog"
+        ],
+        "flags": {}
+      },
+      {
+        "id": "bing-webmaster-tools",
+        "kind": "fallback",
+        "name": "Bing Webmaster Tools beside Search Console",
+        "when": "The main market uses Bing-backed search",
+        "cost_now": "0, UNVERIFIED",
+        "first_paid_step": "None",
+        "growth_trigger": "None",
+        "exit_path": "None needed",
+        "capabilities": [
+          "search_console"
+        ],
+        "vendor_keys": [
+          "bing-webmaster-tools"
+        ],
+        "flags": {}
+      }
+    ]
+  },
+  "bugs": {
+    "domain": "bugs",
+    "reason": "Reason: a future debugging session is fast only if the release, the request and the user can be joined, and joining them later is not possible for errors that have already happened. Account: the Sentry account from the logging domain.",
+    "options": [
+      {
+        "id": "sentry-releases-request-ids",
+        "kind": "blessed",
+        "name": "Sentry releases and source maps; a request id on every response, log line and error; the debug drill",
+        "when": "Always",
+        "cost_now": "0",
+        "first_paid_step": "None",
+        "growth_trigger": "None",
+        "exit_path": "A request id is the app's own",
+        "capabilities": [
+          "error_tracker"
+        ],
+        "vendor_keys": [
+          "sentry"
+        ],
+        "flags": {}
+      },
+      {
+        "id": "opentelemetry-trace-ids",
+        "kind": "fallback",
+        "name": "OpenTelemetry trace ids as the request id",
+        "when": "The app already traces with OpenTelemetry",
+        "cost_now": "0",
+        "first_paid_step": "None",
+        "growth_trigger": "None",
+        "exit_path": "Open standard",
+        "capabilities": [
+          "error_tracker"
+        ],
+        "vendor_keys": [
+          "opentelemetry"
+        ],
+        "flags": {}
+      }
+    ]
+  },
+  "payments": {
+    "domain": "payments",
+    "reason": "The pick depends on where the seller is and what is sold. pick_resolve applies the first matching condition row. All rules in this domain apply only when something is sold; PAY-03 and PAY-04 only to subscriptions.",
+    "condition_rows": [
+      {
+        "row": 1,
+        "seller_country_text": "Any",
+        "sold_text": "Nothing yet",
+        "buyers_text": "n/a",
+        "pick_text": "None. The domain's rules are not applicable, and \"choose payments\" goes on the owed list",
+        "why": "No payment code should exist before there is something to sell",
+        "seller_country": "any",
+        "sells": [
+          "nothing yet"
+        ],
+        "buyers": "any",
+        "options": []
+      },
+      {
+        "row": 2,
+        "seller_country_text": "A country where Stripe Managed Payments is offered",
+        "sold_text": "Subscription or one-time digital product",
+        "buyers_text": "Buyers in more than one country",
+        "pick_text": "Stripe Checkout with Managed Payments, Stripe Billing and the customer portal",
+        "why": "Stripe becomes the merchant of record, so it registers for and files sales tax; the fee is read and shown before the yes",
+        "seller_country": "stripe_managed_payments",
+        "sells": [
+          "subscription",
+          "one-time"
+        ],
+        "goods": "digital",
+        "buyers": "multi_country",
+        "options": [
+          "stripe"
+        ]
+      },
+      {
+        "row": 3,
+        "seller_country_text": "A Stripe country without Managed Payments",
+        "sold_text": "Subscription or one-time digital product",
+        "buyers_text": "Buyers in more than one country",
+        "pick_text": "Paddle",
+        "why": "A merchant of record with one all-in fee and no tax registration by the developer",
+        "seller_country": "stripe_without_managed_payments",
+        "sells": [
+          "subscription",
+          "one-time"
+        ],
+        "goods": "digital",
+        "buyers": "multi_country",
+        "options": [
+          "paddle"
+        ]
+      },
+      {
+        "row": 4,
+        "seller_country_text": "India",
+        "sold_text": "Subscription or digital product",
+        "buyers_text": "Buyers outside India",
+        "pick_text": "Dodo Payments",
+        "why": "A merchant of record that onboards Indian sellers; Stripe in India is invite-only",
+        "seller_country": "IN",
+        "sells": [
+          "subscription",
+          "one-time"
+        ],
+        "goods": "digital",
+        "buyers": "outside_seller_country",
+        "options": [
+          "dodo-payments"
+        ]
+      },
+      {
+        "row": 5,
+        "seller_country_text": "India",
+        "sold_text": "Anything",
+        "buyers_text": "Buyers in India",
+        "pick_text": "Razorpay, with Razorpay Subscriptions for recurring plans",
+        "why": "Local methods including UPI mandates, at the local fee",
+        "seller_country": "IN",
+        "sells": "any",
+        "buyers": "inside_seller_country",
+        "options": [
+          "razorpay"
+        ]
+      },
+      {
+        "row": 6,
+        "seller_country_text": "India",
+        "sold_text": "Subscription or digital product",
+        "buyers_text": "Both",
+        "pick_text": "Dodo Payments for buyers abroad and Razorpay for buyers in India",
+        "why": "Two gateways are justified here: neither covers both markets",
+        "seller_country": "IN",
+        "sells": [
+          "subscription",
+          "one-time"
+        ],
+        "goods": "digital",
+        "buyers": "both",
+        "options": [
+          "dodo-payments",
+          "razorpay"
+        ]
+      },
+      {
+        "row": 7,
+        "seller_country_text": "A country none of Stripe, Paddle or Razorpay serve",
+        "sold_text": "Subscription or digital product",
+        "buyers_text": "Any",
+        "pick_text": "Dodo Payments",
+        "why": "It lists sellers in 177 countries",
+        "seller_country": "none_of_stripe_paddle_razorpay",
+        "sells": [
+          "subscription",
+          "one-time"
+        ],
+        "goods": "digital",
+        "buyers": "any",
+        "options": [
+          "dodo-payments"
+        ]
+      },
+      {
+        "row": 8,
+        "seller_country_text": "A Stripe country",
+        "sold_text": "Services or business invoices",
+        "buyers_text": "Businesses",
+        "pick_text": "Stripe Invoicing and payment links",
+        "why": "A merchant of record does not cover human services, and invoices need custom amounts",
+        "seller_country": "stripe",
+        "sells": [
+          "services"
+        ],
+        "buyers": "businesses",
+        "options": [
+          "stripe"
+        ]
+      },
+      {
+        "row": 9,
+        "seller_country_text": "India",
+        "sold_text": "Services or business invoices",
+        "buyers_text": "Businesses",
+        "pick_text": "Razorpay payment links and invoices",
+        "why": "Same reason, local gateway",
+        "seller_country": "IN",
+        "sells": [
+          "services"
+        ],
+        "buyers": "businesses",
+        "options": [
+          "razorpay"
+        ]
+      },
+      {
+        "row": 10,
+        "seller_country_text": "A Stripe country",
+        "sold_text": "Physical goods",
+        "buyers_text": "Any",
+        "pick_text": "Stripe Checkout",
+        "why": "Merchants of record cover digital goods only",
+        "seller_country": "stripe",
+        "sells": [
+          "one-time"
+        ],
+        "goods": "physical",
+        "buyers": "any",
+        "options": [
+          "stripe"
+        ]
+      },
+      {
+        "row": 11,
+        "seller_country_text": "European Economic Area, Switzerland or the United Kingdom",
+        "sold_text": "Anything, when buyers expect local bank methods",
+        "buyers_text": "Mostly one home market",
+        "pick_text": "Mollie in place of rows 2 or 3, if the developer asks for it",
+        "why": "Strong local methods and a subscriptions interface",
+        "seller_country": "eea_ch_uk",
+        "sells": "any",
+        "buyers": "mostly_home_market",
+        "on_request": true,
+        "replaces_rows": [
+          2,
+          3
+        ],
+        "options": [
+          "mollie"
+        ]
+      }
+    ],
+    "country_sets": {
+      "stripe_managed_payments": {
+        "codes": [
+          "US",
+          "CA",
+          "AU",
+          "HK",
+          "JP",
+          "SG"
+        ],
+        "complete": false,
+        "note": "Also 30 European countries, not listed here; the researcher confirms eligibility live (docs.stripe.com/payments/managed-payments, read 2026-12-22)"
+      },
+      "stripe": {
+        "codes": [],
+        "complete": false,
+        "note": "Countries where Stripe accepts sellers; not listed here; the researcher confirms live. India is invite-only and is handled by its own rows"
+      },
+      "stripe_without_managed_payments": {
+        "derived": "stripe minus stripe_managed_payments",
+        "complete": false
+      },
+      "none_of_stripe_paddle_razorpay": {
+        "derived": "countries in none of stripe, Paddle seller countries or IN",
+        "complete": false
+      },
+      "eea_ch_uk": {
+        "codes": [
+          "AT",
+          "BE",
+          "BG",
+          "HR",
+          "CY",
+          "CZ",
+          "DK",
+          "EE",
+          "FI",
+          "FR",
+          "DE",
+          "GR",
+          "HU",
+          "IE",
+          "IT",
+          "LV",
+          "LT",
+          "LU",
+          "MT",
+          "NL",
+          "PL",
+          "PT",
+          "RO",
+          "SK",
+          "SI",
+          "ES",
+          "SE",
+          "IS",
+          "LI",
+          "NO",
+          "CH",
+          "GB"
+        ],
+        "complete": true
+      }
+    },
+    "subscriptions": "Default: the gateway's own subscription product, with a local subscriptions table kept in step by webhooks. A third-party layer (Chargebee, or Lago when self-hosting) only when two gateways share one plan catalog, pricing is usage-based with metering, or sales needs quotes and custom invoices. Never an in-house billing engine in v1.",
+    "options": [
+      {
+        "id": "stripe",
+        "kind": "blessed",
+        "name": "Stripe",
+        "cost_now": "No monthly fee; a percentage per payment, UNVERIFIED for the seller's country, plus 0.7 percent for Billing",
+        "first_paid_step": "None; fees scale with revenue",
+        "growth_trigger": "Fees exceed the cost of a tax service and an accountant: move from Managed Payments to plain Stripe with a tax tool",
+        "exit_path": "Customer and subscription export; card data moves between gateways on request (`model knowledge`)",
+        "vendor_keys": [
+          "stripe"
+        ],
+        "capabilities": [
+          "payments"
+        ],
+        "flags": {
+          "sends_webhooks": true,
+          "personal_data": true
+        }
+      },
+      {
+        "id": "paddle",
+        "kind": "blessed",
+        "name": "Paddle",
+        "cost_now": "5 percent plus 50 cents per sale",
+        "first_paid_step": "None",
+        "growth_trigger": "Same trigger; move to a plain gateway",
+        "exit_path": "Customer export; subscription migration UNVERIFIED",
+        "vendor_keys": [
+          "paddle"
+        ],
+        "capabilities": [
+          "payments"
+        ],
+        "flags": {
+          "sends_webhooks": true,
+          "personal_data": true
+        }
+      },
+      {
+        "id": "dodo-payments",
+        "kind": "blessed",
+        "name": "Dodo Payments",
+        "cost_now": "4 percent plus 40 cents; more for subscriptions and cross-border sales",
+        "first_paid_step": "None",
+        "growth_trigger": "Same trigger",
+        "exit_path": "Customer export UNVERIFIED",
+        "vendor_keys": [
+          "dodo-payments"
+        ],
+        "capabilities": [
+          "payments"
+        ],
+        "flags": {
+          "sends_webhooks": true,
+          "personal_data": true
+        }
+      },
+      {
+        "id": "razorpay",
+        "kind": "blessed",
+        "name": "Razorpay",
+        "cost_now": "2 percent on domestic payments plus tax on the fee; no setup fee",
+        "first_paid_step": "None",
+        "growth_trigger": "None",
+        "exit_path": "Customer export UNVERIFIED",
+        "vendor_keys": [
+          "razorpay"
+        ],
+        "capabilities": [
+          "payments"
+        ],
+        "flags": {
+          "sends_webhooks": true,
+          "personal_data": true
+        }
+      },
+      {
+        "id": "mollie",
+        "kind": "blessed",
+        "name": "Mollie",
+        "cost_now": "1.80 percent plus 0.25 euros on European cards (mollie.com/pricing, read 2026-12-22)",
+        "first_paid_step": "None; fees scale with revenue",
+        "growth_trigger": "None",
+        "exit_path": "UNVERIFIED",
+        "vendor_keys": [
+          "mollie"
+        ],
+        "capabilities": [
+          "payments"
+        ],
+        "flags": {
+          "sends_webhooks": true,
+          "personal_data": true
+        }
+      },
+      {
+        "id": "paypal",
+        "kind": "fallback",
+        "name": "PayPal",
+        "when": "Second payment method where buyers expect it (PAY-09), and the gateway of last resort where no condition row fits",
+        "cost_now": "UNVERIFIED; the researcher reads it live before the question",
+        "first_paid_step": "None; fees scale with revenue",
+        "growth_trigger": "None",
+        "exit_path": "UNVERIFIED; the researcher reads it live before the question",
+        "vendor_keys": [
+          "paypal"
+        ],
+        "capabilities": [
+          "payments"
+        ],
+        "flags": {
+          "sends_webhooks": true,
+          "personal_data": true
+        }
+      },
+      {
+        "id": "chargebee",
+        "kind": "fallback",
+        "name": "Chargebee",
+        "when": "Two gateways must share one plan catalog, or pricing is usage-based with metering, or sales needs quotes and custom invoices",
+        "cost_now": "A free entry plan with a revenue-based fee; the limit is UNVERIFIED",
+        "first_paid_step": "UNVERIFIED",
+        "growth_trigger": "A second gateway or usage pricing",
+        "exit_path": "Export through its API (`model knowledge`)",
+        "vendor_keys": [
+          "chargebee"
+        ],
+        "capabilities": [
+          "payments"
+        ],
+        "flags": {
+          "sends_webhooks": true,
+          "personal_data": true
+        }
+      },
+      {
+        "id": "lago",
+        "kind": "fallback",
+        "name": "Lago",
+        "when": "Same as Chargebee, when the developer self-hosts",
+        "cost_now": "0 when self-hosted; the hosted plan is free for the first 100,000 US dollars billed (getlago.com/pricing, read 2026-12-22)",
+        "first_paid_step": "The hosted plan above 100,000 US dollars billed; price UNVERIFIED",
+        "growth_trigger": "More than 100,000 US dollars billed on the hosted plan",
+        "exit_path": "Open source; self-hosted data stays with the developer",
+        "vendor_keys": [
+          "lago"
+        ],
+        "capabilities": [
+          "payments"
+        ],
+        "flags": {
+          "sends_webhooks": true,
+          "personal_data": true
+        }
+      }
+    ]
+  }
+}

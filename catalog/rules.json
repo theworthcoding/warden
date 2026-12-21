@@ -1,0 +1,3235 @@
+[
+  {
+    "id": "AUTH-01",
+    "domain": "auth",
+    "level": "must",
+    "stage": "product",
+    "title": "Auth flows from the library",
+    "intent": "Sign-up, sign-in, sign-out, email verification and password reset come from the picked library and work end to end. Reason: Hand-written auth flows are where account takeovers start.",
+    "proof": {
+      "kind": "command",
+      "expect": "an end-to-end test walks the five flows and passes"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "AUTH-02",
+    "domain": "auth",
+    "level": "must",
+    "stage": "product",
+    "title": "Strong password hashing",
+    "intent": "Passwords are stored only as argon2id, bcrypt or scrypt hashes. Applies when the pick stores passwords. Reason: A fast or missing hash turns one database leak into every customer's password.",
+    "applies_when": {
+      "pick": "auth",
+      "flag": "stores_passwords"
+    },
+    "proof": {
+      "kind": "command",
+      "expect": "a test creates a user and asserts the stored value carries an accepted algorithm marker"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "AUTH-03",
+    "domain": "auth",
+    "level": "must",
+    "stage": "product",
+    "title": "Sign-in bursts refused",
+    "intent": "Sign-in and password reset refuse a burst of wrong attempts. Reason: Credential stuffing is automated and constant.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test sends ten wrong sign-ins for one account and asserts a 429 or a lockout"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "AUTH-04",
+    "domain": "auth",
+    "level": "must",
+    "stage": "product",
+    "title": "Per-user data access checks",
+    "intent": "A signed-in user cannot read or change another user's or tenant's data. Reason: Scanners do not find missing access checks; only a test per resource does.",
+    "proof": {
+      "kind": "command",
+      "expect": "for each resource type, a test requests another user's record and gets 403 or 404"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "AUTH-05",
+    "domain": "auth",
+    "level": "must",
+    "stage": "product",
+    "title": "Secure session cookie",
+    "intent": "The session cookie is Secure, HttpOnly and SameSite in production. Reason: Without them a script or a plain HTTP hop can steal the session.",
+    "proof": {
+      "kind": "command",
+      "expect": "a sign-in against production with a test account shows the three attribute names on the cookie line, value cut"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "AUTH-06",
+    "domain": "auth",
+    "level": "should",
+    "stage": "product",
+    "title": "Second factor available",
+    "intent": "Any user can turn on a second factor: an authenticator code or a passkey. Reason: One reused password should not be enough to take an account.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test enrols a factor and signs in with it"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Users cannot turn on a second factor yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "AUTH-07",
+    "domain": "auth",
+    "level": "should",
+    "stage": "product",
+    "title": "Password change ends sessions",
+    "intent": "A password change ends other sessions, and the user can end sessions from an account screen. Reason: It is the only way a user recovers from a stolen session.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test changes the password and asserts the older session is refused"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "A password change does not yet end other sessions.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "AUTH-08",
+    "domain": "auth",
+    "level": "should",
+    "stage": "product",
+    "title": "No account enumeration",
+    "intent": "Sign-up and reset answers do not reveal whether an email is registered. Reason: Otherwise the form is a customer list for attackers.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test compares the answers for a known and an unknown address"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Sign-up and reset answers may still reveal whether an email is registered.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "AUTH-09",
+    "domain": "auth",
+    "level": "should",
+    "stage": "product",
+    "title": "Signed-out requests denied by default",
+    "intent": "Every route that is not public refuses a signed-out request. Reason: New routes are added faster than access rules; deny by default catches the gap.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test requests each non-public route signed out and gets a redirect or 401"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Non-public routes are not yet proven to refuse signed-out requests.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "AUTH-10",
+    "domain": "auth",
+    "level": "could",
+    "stage": "product",
+    "title": "Outside identity provider sign-in",
+    "intent": "Sign-in with one outside identity provider the customers already use. Reason: It removes a password for users who want that.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test-mode sign-in through the provider succeeds"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "AUTH-11",
+    "domain": "auth",
+    "level": "could",
+    "stage": "product",
+    "title": "Sign-in history for users",
+    "intent": "Users can see their recent sign-ins and security changes. Reason: Users spot a takeover before the developer does.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test finds the sign-in on the account screen"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "ANA-01",
+    "domain": "analytics",
+    "level": "must",
+    "stage": "product",
+    "title": "Key events captured from the server",
+    "intent": "Sign-up, the activation event and, when something is sold, the first payment are captured from the server and visible in the analytics tool. Reason: Browser-only events lose a large share to blockers, and these three numbers are the business.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "after a test walk-through, a query for each event name returns the test user within one hour"
+    },
+    "capabilities": [
+      "analytics"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "ANA-02",
+    "domain": "analytics",
+    "level": "must",
+    "stage": "product",
+    "title": "No personal data in events",
+    "intent": "Events identify users by internal id and carry no email, name, phone number or free text. Reason: Personal data in analytics turns every deletion request into a vendor ticket.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the property names of the walk-through's events contain none of them"
+    },
+    "capabilities": [
+      "analytics"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "ANA-03",
+    "domain": "analytics",
+    "level": "should",
+    "stage": "product",
+    "title": "One event naming scheme",
+    "intent": "Event names follow one scheme, object then past-tense verb, listed in one file. Reason: Three spellings of one event make every chart wrong.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test fails on an event name that is not in the list"
+    },
+    "capabilities": [
+      "analytics"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Event names are not yet checked against one listed scheme.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "ANA-04",
+    "domain": "analytics",
+    "level": "should",
+    "stage": "product",
+    "title": "Internal traffic excluded",
+    "intent": "The developer's own and test traffic is excluded from production numbers. Reason: Early numbers are mostly the developer.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the project's internal-user filter exists and matches the test user"
+    },
+    "capabilities": [
+      "analytics"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Your own and test traffic still counts in the production numbers.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "ANA-05",
+    "domain": "analytics",
+    "level": "should",
+    "stage": "product",
+    "title": "Core metrics dashboard",
+    "intent": "One dashboard shows weekly sign-ups, activation rate and paying conversions. Reason: A number nobody looks at changes nothing.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the dashboard exists with the three charts"
+    },
+    "capabilities": [
+      "analytics"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "No dashboard yet shows weekly sign-ups, activation rate and paying conversions.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "ANA-06",
+    "domain": "analytics",
+    "level": "could",
+    "stage": "product",
+    "title": "Masked session replay",
+    "intent": "Session replay is on with all inputs masked. Reason: Watching five sessions finds what charts hide.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the replay setting and masking setting are on"
+    },
+    "capabilities": [
+      "analytics"
+    ],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "ANA-07",
+    "domain": "analytics",
+    "level": "could",
+    "stage": "product",
+    "title": "Account id on events",
+    "intent": "Events carry an account id so numbers can be read per customer account. Reason: Business customers churn by account, not by user.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the test events show the account property"
+    },
+    "capabilities": [
+      "analytics"
+    ],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "INT-01",
+    "domain": "integrations",
+    "level": "must",
+    "stage": "product",
+    "title": "Webhook signatures verified",
+    "intent": "Every inbound webhook rejects a request whose signature does not verify. Reason: An unverified webhook lets anyone mark an invoice paid.",
+    "applies_when": {
+      "any_pick_flag": "sends_webhooks"
+    },
+    "proof": {
+      "kind": "command",
+      "expect": "per webhook route, a test sends an unsigned and a wrongly signed payload and gets a 4xx, and a signed one gets a 2xx"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "INT-02",
+    "domain": "integrations",
+    "level": "must",
+    "stage": "product",
+    "title": "Webhook handling is idempotent",
+    "intent": "Handling the same webhook event twice changes state once. Reason: Every vendor redelivers; double handling means double credit.",
+    "applies_when": {
+      "any_pick_flag": "sends_webhooks"
+    },
+    "proof": {
+      "kind": "command",
+      "expect": "a test delivers one signed event twice and asserts one state change"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "INT-03",
+    "domain": "integrations",
+    "level": "must",
+    "stage": "product",
+    "title": "Outbound timeouts and bounded retries",
+    "intent": "Every outbound call to a third party has a timeout and a bounded number of retries with growing delay. Reason: One slow vendor otherwise holds every worker.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test against a stub that hangs shows the call failing within the timeout and stopping at the retry bound"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "INT-04",
+    "domain": "integrations",
+    "level": "should",
+    "stage": "product",
+    "title": "Webhooks answered at once, worked on the queue",
+    "intent": "Webhook routes answer at once and do the work on the queue. Reason: Vendors time out and redeliver when the answer is slow.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test asserts the route enqueues a job and returns a 2xx without running it"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Webhook routes still do their work before answering.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "INT-05",
+    "domain": "integrations",
+    "level": "should",
+    "stage": "product",
+    "title": "Third-party keys in one configuration place",
+    "intent": "Third-party keys are read from the environment in one configuration place. Reason: A key in one place can be rotated in one place.",
+    "proof": {
+      "kind": "command",
+      "expect": "a search shows each vendor client built from configuration and none from an inline string"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Third-party keys are not yet proven to come from one configuration place.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "INT-06",
+    "domain": "integrations",
+    "level": "should",
+    "stage": "product",
+    "title": "Failed jobs kept and reported",
+    "intent": "A job that fails after its last retry is kept and raises an error tracker event. Reason: Silent job loss is found by customers.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test fails a job past its bound and asserts the stored failure and the reported event"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "A job that fails its last retry is not yet kept and reported.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "INT-07",
+    "domain": "integrations",
+    "level": "should",
+    "stage": "product",
+    "title": "Suite passes with the network blocked",
+    "intent": "Each third party has a test mode or a stub, and the suite passes with the network blocked. Reason: Tests that need a vendor fail when the vendor does.",
+    "proof": {
+      "kind": "command",
+      "expect": "the suite passes with outbound network denied"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "The test suite is not yet proven to pass with the network blocked.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "INT-08",
+    "domain": "integrations",
+    "level": "could",
+    "stage": "product",
+    "title": "Cool-off for failing vendors",
+    "intent": "Calls to a vendor that keeps failing stop for a cool-off period. Reason: It keeps a vendor outage from becoming the app's outage.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test shows calls skipped after repeated failures"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "INT-09",
+    "domain": "integrations",
+    "level": "could",
+    "stage": "product",
+    "title": "Raw webhook events kept 30 days",
+    "intent": "Raw webhook events are stored for 30 days for replay. Reason: Replay fixes a handler bug without asking the vendor.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test finds the stored event after delivery"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "LOG-01",
+    "domain": "logging",
+    "level": "must",
+    "stage": "deploy",
+    "title": "Production errors reach the tracker",
+    "intent": "An error raised in production appears in the error tracker within five minutes, with its stack trace and the production environment. Reason: An untested tracker is found broken on the day it is needed.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the test error is raised through the host's one-off command, and a tracker query returns it with environment production"
+    },
+    "capabilities": [
+      "host",
+      "error_tracker"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "LOG-02",
+    "domain": "logging",
+    "level": "must",
+    "stage": "foundation",
+    "title": "Structured JSON logs",
+    "intent": "Application logs are one JSON object per line with time, level, message and request id. Reason: Text logs cannot be searched by request once there is traffic.",
+    "proof": {
+      "kind": "command",
+      "expect": "after one local request, the log line parses as JSON and has the four keys"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server",
+      "hook"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "LOG-03",
+    "domain": "logging",
+    "level": "must",
+    "stage": "foundation",
+    "title": "Secrets scrubbed from logs and reports",
+    "intent": "Passwords, tokens, keys and card numbers never reach logs or error reports. Reason: Logs are copied to vendors and kept for months.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test sends sample values through the logger and the error reporter's scrubbing step and asserts they are masked"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server",
+      "hook"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "LOG-04",
+    "domain": "logging",
+    "level": "should",
+    "stage": "deploy",
+    "title": "Seven days of searchable logs",
+    "intent": "Production logs can be searched for at least seven days. Reason: Most bug reports arrive days after the bug.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "a host log query returns a line from the day before"
+    },
+    "capabilities": [
+      "host"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Production logs are not yet proven searchable for seven days.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "LOG-05",
+    "domain": "logging",
+    "level": "should",
+    "stage": "product",
+    "title": "User id on error reports",
+    "intent": "Error reports carry the signed-in user's internal id. Reason: \"Which customer hit this\" is the first support question.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "a test error raised while signed in shows the id"
+    },
+    "capabilities": [
+      "error_tracker"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Error reports do not yet carry the signed-in user's id.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "LOG-06",
+    "domain": "logging",
+    "level": "could",
+    "stage": "deploy",
+    "title": "Sampled request tracing",
+    "intent": "A sample of production requests is traced. Reason: Traces show where a slow request spent its time.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "a trace from production is visible"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-01",
+    "domain": "security",
+    "level": "must",
+    "stage": "scaffold",
+    "title": "No credential in the repository",
+    "intent": "No credential exists in the repository or its history. Reason: A pushed secret is public for good; rotating it is the only fix.",
+    "proof": {
+      "kind": "command",
+      "expect": "the secret scanner over the full history exits clean"
+    },
+    "capabilities": [
+      "secret_scanner"
+    ],
+    "enforcement": [
+      "server",
+      "hook"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-02",
+    "domain": "security",
+    "level": "must",
+    "stage": "scaffold",
+    "title": "Secrets files ignored, example file present",
+    "intent": "Secrets files are git-ignored, and an example file lists the variable names without values. Reason: The ignore rule is what stops the first accidental commit.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the secrets file path is git-ignored and the example file exists",
+      "probe": {
+        "type": "file",
+        "checks": [
+          {
+            "check": "ignored",
+            "path_any": [
+              ".env"
+            ]
+          },
+          {
+            "check": "exists",
+            "path_any": [
+              ".env.example",
+              ".env.sample",
+              ".env.dist"
+            ]
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server",
+      "hook"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-03",
+    "domain": "security",
+    "level": "must",
+    "stage": "scaffold",
+    "title": "Secret scan on commit and in CI",
+    "intent": "The secret scan runs on every commit and in CI. Reason: A scan that runs once does not protect the next commit.",
+    "proof": {
+      "kind": "command",
+      "expect": "a commit shows the scanner's line in the commit hook output, and the latest CI run lists the scan step as passed"
+    },
+    "capabilities": [
+      "git_host",
+      "secret_scanner"
+    ],
+    "enforcement": [
+      "server",
+      "hook"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-04",
+    "domain": "security",
+    "level": "must",
+    "stage": "foundation",
+    "title": "Per-address rate limiting",
+    "intent": "Requests are rate limited per address, and a burst is refused with 429. Reason: Without it one script can run up the bill or guess passwords all night.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test exceeds the limit on a limited route and asserts 429"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server",
+      "hook"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-05",
+    "domain": "security",
+    "level": "must",
+    "stage": "foundation",
+    "title": "Security headers",
+    "intent": "Responses carry a content security policy, the no-sniff header, a framing rule and a referrer policy. Reason: They turn several injection bugs from exploitable into harmless.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the home page response has the four headers",
+      "probe": {
+        "type": "http",
+        "base": [
+          "local_url",
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": "/",
+            "match": {
+              "headers": [
+                "content-security-policy",
+                "x-content-type-options",
+                "referrer-policy"
+              ],
+              "any_of": [
+                {
+                  "headers": [
+                    "x-frame-options"
+                  ]
+                },
+                {
+                  "header_match": {
+                    "content-security-policy": "frame-ancestors"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server",
+      "hook"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-06",
+    "domain": "security",
+    "level": "must",
+    "stage": "deploy",
+    "title": "HTTPS redirect and strict transport",
+    "intent": "Plain HTTP redirects to HTTPS, and HTTPS responses carry the strict transport header. Reason: It stops a network attacker downgrading the first visit.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the production host redirects on plain HTTP and answers with the header on HTTPS",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "scheme": "http",
+            "path": "/",
+            "match": {
+              "status": [
+                301,
+                302,
+                307,
+                308
+              ],
+              "header_match": {
+                "location": "^https://"
+              }
+            }
+          },
+          {
+            "scheme": "https",
+            "path": "/",
+            "match": {
+              "headers": [
+                "strict-transport-security"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [
+      "domain"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-07",
+    "domain": "security",
+    "level": "must",
+    "stage": "scaffold",
+    "title": "Dependency scan clean in CI",
+    "intent": "The dependency scan runs in CI and finds no known critical or high vulnerability. Reason: Most code in the app was written by strangers.",
+    "proof": {
+      "kind": "command",
+      "expect": "the latest CI run's scan step passed, with the scanner's summary line"
+    },
+    "capabilities": [
+      "git_host"
+    ],
+    "enforcement": [
+      "server",
+      "hook"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-08",
+    "domain": "security",
+    "level": "must",
+    "stage": "deploy",
+    "title": "No debug pages in production",
+    "intent": "Production never shows a stack trace or a debug page. Reason: Debug pages print configuration and sometimes secrets.",
+    "proof": {
+      "kind": "probe",
+      "expect": "a request for a missing path on production returns 404 and the body has none of the debug markers",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": {
+              "missing": true
+            },
+            "match": {
+              "status": 404,
+              "body_lacks": [
+                "Traceback (most recent call last)",
+                "Stack trace",
+                "Whoops",
+                "DEBUG = True",
+                "Exception Value",
+                "at Object.<anonymous>",
+                "node_modules/",
+                "vendor/laravel",
+                "ActionController::",
+                "Illuminate\\"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-09",
+    "domain": "security",
+    "level": "should",
+    "stage": "foundation",
+    "title": "Anti-forgery token enforced",
+    "intent": "A state-changing request without a valid anti-forgery token is refused. Reason: Frameworks ship it on; the test catches the day someone turns it off.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test posts without the token and is refused"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "State-changing requests are not yet proven to refuse a missing anti-forgery token.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-10",
+    "domain": "security",
+    "level": "should",
+    "stage": "product",
+    "title": "Server-side validation of public forms",
+    "intent": "Every public form validates on the server, and queries are parameterised. Reason: Browser checks are advice; only the server check counts.",
+    "proof": {
+      "kind": "command",
+      "expect": "per form, a test posts invalid and hostile input and gets a validation error"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Public forms are not yet proven to validate hostile input on the server.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-11",
+    "domain": "security",
+    "level": "should",
+    "stage": "scaffold",
+    "title": "Dependency update alerts on",
+    "intent": "Dependency update alerts are on for the repository. Reason: The scan fails CI; the alert tells the developer between pushes.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the git host reports alerts enabled"
+    },
+    "capabilities": [
+      "git_host"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Dependency update alerts are not on for the repository.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-12",
+    "domain": "security",
+    "level": "should",
+    "stage": "product",
+    "title": "Upload type and size limits",
+    "intent": "Uploads are limited by type and size and are never served as runnable content. Waive when the app takes no uploads. Reason: An upload form is a file server for attackers unless told otherwise.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test uploads an oversized file and a wrong-type file and both are refused"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Uploads are not yet limited by type and size; waive this if the app takes no uploads.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-13",
+    "domain": "security",
+    "level": "should",
+    "stage": "product",
+    "title": "Bot challenge on sign-up and reset",
+    "intent": "Sign-up and password reset sit behind a bot challenge. Reason: Fake sign-ups burn the email quota and the sender reputation.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test posts sign-up without a challenge token and is refused"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Sign-up and password reset have no bot challenge yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-14",
+    "domain": "security",
+    "level": "could",
+    "stage": "surface",
+    "title": "security.txt contact",
+    "intent": "A `security.txt` file names a contact for reports. Reason: Researchers who find a flaw need somewhere to send it.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the file is served",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": "/.well-known/security.txt",
+            "match": {
+              "status": 200,
+              "body_match": [
+                "^Contact:"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-15",
+    "domain": "security",
+    "level": "could",
+    "stage": "scaffold",
+    "title": "Static analysis in CI",
+    "intent": "A static analysis pass for common flaws runs in CI. Reason: It catches the injection patterns a scanner of dependencies cannot.",
+    "proof": {
+      "kind": "command",
+      "expect": "the CI step passed"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SEC-16",
+    "domain": "security",
+    "level": "could",
+    "stage": "deploy",
+    "title": "Edge rule set in front",
+    "intent": "A managed rule set at the edge sits in front of the origin. Reason: It absorbs generic attack traffic before it reaches the app.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the response shows the edge's header",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": "/",
+            "match": {
+              "any_of": [
+                {
+                  "headers": [
+                    "cf-ray"
+                  ]
+                },
+                {
+                  "headers": [
+                    "x-amz-cf-id"
+                  ]
+                },
+                {
+                  "headers": [
+                    "x-sucuri-id"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "PERF-01",
+    "domain": "performance",
+    "level": "must",
+    "stage": "surface",
+    "title": "Page budgets fail CI",
+    "intent": "CI fails when the home page or the sign-up page breaks the budget. Reason: Pages get slower one harmless change at a time.",
+    "proof": {
+      "kind": "command",
+      "expect": "the latest CI run's budget step passed and its summary shows the three numbers"
+    },
+    "capabilities": [
+      "browser"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "PERF-02",
+    "domain": "performance",
+    "level": "must",
+    "stage": "product",
+    "title": "No query per row",
+    "intent": "Loading a list does not run one query per row. Reason: It is invisible with ten rows and an outage with ten thousand.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test loads the main list with 2 rows and with 20 rows and asserts the same query count"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "PERF-03",
+    "domain": "performance",
+    "level": "must",
+    "stage": "deploy",
+    "title": "Compressed, long-cached static files",
+    "intent": "Fingerprinted static files are served compressed with a cache lifetime of at least 30 days. Reason: Repeat visits should cost one request, not forty.",
+    "proof": {
+      "kind": "command",
+      "expect": "a request for one stylesheet or script linked from the production home page shows the cache and encoding headers"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "PERF-04",
+    "domain": "performance",
+    "level": "should",
+    "stage": "product",
+    "title": "Paginated list endpoints",
+    "intent": "Every list endpoint returns pages. Reason: An unbounded list is a slow page waiting for data.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test asks for a list and gets a bounded page"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "List endpoints are not yet proven to return bounded pages.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "PERF-05",
+    "domain": "performance",
+    "level": "should",
+    "stage": "product",
+    "title": "Indexes on the main queries",
+    "intent": "Columns used to filter and join in the three main queries are indexed. Reason: Missing indexes are the usual first slowdown.",
+    "proof": {
+      "kind": "command",
+      "expect": "each query's plan shows an index in use"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "The three main queries are not yet shown to use indexes.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "PERF-06",
+    "domain": "performance",
+    "level": "should",
+    "stage": "product",
+    "title": "Slow work on the queue",
+    "intent": "Email, third-party calls and exports run on the queue, not in the request. Reason: A request that waits on a vendor is as slow as the vendor.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test asserts each is enqueued"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Email, third-party calls and exports are not yet proven to run on the queue.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "PERF-07",
+    "domain": "performance",
+    "level": "should",
+    "stage": "surface",
+    "title": "Sized, lazy, modern images",
+    "intent": "Images have set sizes, load lazily below the first screen and use a modern format. Reason: Images are most of the page weight.",
+    "proof": {
+      "kind": "command",
+      "expect": "the page audit's image checks pass"
+    },
+    "capabilities": [
+      "browser"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "The page audit's image checks have not passed yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "PERF-08",
+    "domain": "performance",
+    "level": "should",
+    "stage": "operate",
+    "title": "Slow-request alert",
+    "intent": "An alert fires when the slowest 5 percent of requests take over one second for ten minutes. Reason: Slowness is an outage users do not report.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the alert rule exists"
+    },
+    "capabilities": [
+      "error_tracker"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "No alert fires yet when the slowest 5 percent of requests pass one second.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "PERF-09",
+    "domain": "performance",
+    "level": "could",
+    "stage": "deploy",
+    "title": "Static files on a content delivery network",
+    "intent": "Static files are served from a content delivery network. Reason: It helps once visitors are far from the host region.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the file's response shows the network's header",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": {
+              "linked_asset": true
+            },
+            "match": {
+              "any_of": [
+                {
+                  "headers": [
+                    "cf-cache-status"
+                  ]
+                },
+                {
+                  "headers": [
+                    "x-cache"
+                  ]
+                },
+                {
+                  "headers": [
+                    "x-amz-cf-id"
+                  ]
+                },
+                {
+                  "headers": [
+                    "x-served-by"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "PERF-10",
+    "domain": "performance",
+    "level": "could",
+    "stage": "operate",
+    "title": "Sign-up load test",
+    "intent": "A load test runs the sign-up path at ten times expected traffic. Reason: It finds the first bottleneck before a launch does.",
+    "proof": {
+      "kind": "command",
+      "expect": "the test's summary shows the error rate"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "UI-01",
+    "domain": "ui",
+    "level": "must",
+    "stage": "product",
+    "title": "One token source",
+    "intent": "Colours, spacing, corner radius and type sizes come from one token source, and components use the tokens. Reason: Screens generated one at a time drift apart without a single source.",
+    "proof": {
+      "kind": "command",
+      "expect": "a search of component files for literal colour values outside the token source returns none"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "UI-02",
+    "domain": "ui",
+    "level": "must",
+    "stage": "surface",
+    "title": "No serious accessibility violations",
+    "intent": "The home page, sign-up, sign-in and the main signed-in page have no serious or critical accessibility violation. Reason: These failures lock real users out, and in some markets they are a legal risk.",
+    "proof": {
+      "kind": "command",
+      "expect": "the axe run on the four pages reports zero serious and zero critical"
+    },
+    "capabilities": [
+      "browser"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "UI-03",
+    "domain": "ui",
+    "level": "should",
+    "stage": "product",
+    "title": "Labelled, keyboard-usable forms",
+    "intent": "Every form field has a visible label and an error message tied to it, and every form works by keyboard alone. Reason: Forms are where sign-ups are lost.",
+    "proof": {
+      "kind": "command",
+      "expect": "a keyboard-only test submits each form, and the axe form checks pass"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Forms are not yet proven to have labels, tied errors and keyboard-only use.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "UI-04",
+    "domain": "ui",
+    "level": "should",
+    "stage": "product",
+    "title": "Empty, loading and error states",
+    "intent": "Every list and form has an empty, a loading and an error state. Reason: The first thing a new user sees is the empty state.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test renders the three states of each"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Lists and forms do not yet have proven empty, loading and error states.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "UI-05",
+    "domain": "ui",
+    "level": "should",
+    "stage": "surface",
+    "title": "Layouts from 360 to 1440 pixels",
+    "intent": "Layouts work from 360 to 1440 pixels wide. Reason: Half of first visits are on a phone.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test at three widths asserts no sideways scroll"
+    },
+    "capabilities": [
+      "browser"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Layouts are not yet proven free of sideways scroll from 360 to 1440 pixels.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "UI-06",
+    "domain": "ui",
+    "level": "should",
+    "stage": "surface",
+    "title": "Visible focus and reduced motion",
+    "intent": "Focus is always visible, and motion respects the reduced-motion setting. Reason: Keyboard users cannot use what they cannot see.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test tabs through the page and asserts a visible focus style"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Visible focus and reduced motion are not yet proven.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "UI-07",
+    "domain": "ui",
+    "level": "could",
+    "stage": "product",
+    "title": "Component gallery page",
+    "intent": "One gallery page shows every component in every state. Reason: It makes drift visible at a glance.",
+    "proof": {
+      "kind": "command",
+      "expect": "the page renders"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "UI-08",
+    "domain": "ui",
+    "level": "could",
+    "stage": "surface",
+    "title": "Dark theme from the tokens",
+    "intent": "A dark theme comes from the same tokens. Reason: Tokens make it nearly free; without tokens it is a rewrite.",
+    "proof": {
+      "kind": "command",
+      "expect": "the axe contrast checks pass in both themes"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "PAY-01",
+    "domain": "payments",
+    "level": "must",
+    "stage": "product",
+    "title": "Card data never touches the app",
+    "intent": "Card data never touches the app: payment happens on the gateway's hosted checkout or hosted fields. Reason: Handling card numbers brings a compliance duty a solo developer cannot carry.",
+    "applies_when": {
+      "fact": "sells",
+      "op": "not_in",
+      "values": [
+        "nothing yet"
+      ]
+    },
+    "proof": {
+      "kind": "command",
+      "expect": "a test-mode purchase completes through the hosted page, and a search of the code for card number fields returns none"
+    },
+    "capabilities": [
+      "payments"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "PAY-02",
+    "domain": "payments",
+    "level": "must",
+    "stage": "product",
+    "title": "Paid state changed only by webhooks",
+    "intent": "Access to paid features follows a subscription state that only verified gateway webhooks change. Reason: A success page can be opened by anyone; the webhook is the gateway's word. Some gateways also allow the success page to fulfil after a server-side status check; Warden keeps one writer of paid state because it cannot fulfil twice and is simpler to prove.",
+    "applies_when": {
+      "fact": "sells",
+      "op": "not_in",
+      "values": [
+        "nothing yet"
+      ]
+    },
+    "proof": {
+      "kind": "command",
+      "expect": "with the gateway's test tooling, a paid event and then a cancelled event are sent, and the local state follows each"
+    },
+    "capabilities": [
+      "payments"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "PAY-03",
+    "domain": "payments",
+    "level": "must",
+    "stage": "product",
+    "title": "Self-serve billing portal",
+    "intent": "A customer can change the payment method, see invoices and cancel without contacting the developer. Reason: Cancellation by email is a support queue and, in some markets, unlawful.",
+    "applies_when": {
+      "fact": "sells",
+      "op": "in",
+      "values": [
+        "subscription"
+      ]
+    },
+    "proof": {
+      "kind": "command",
+      "expect": "a test-mode customer cancels through the portal and the local state shows the end date"
+    },
+    "capabilities": [
+      "payments"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "PAY-04",
+    "domain": "payments",
+    "level": "must",
+    "stage": "product",
+    "title": "Failed renewals retried with a grace period",
+    "intent": "A failed renewal starts retries and a customer notice, and access ends only after a grace period. Reason: Most failed renewals are expired cards, not customers leaving.",
+    "applies_when": {
+      "fact": "sells",
+      "op": "in",
+      "values": [
+        "subscription"
+      ]
+    },
+    "proof": {
+      "kind": "command",
+      "expect": "a failed-payment event in test mode leaves the state past due, sends the notice and keeps access on"
+    },
+    "capabilities": [
+      "payments"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "PAY-05",
+    "domain": "payments",
+    "level": "must",
+    "stage": "product",
+    "title": "Sales tax handled",
+    "intent": "Sales tax is handled by a merchant of record or by the gateway's tax product. Reason: Tax debts grow unseen and arrive with penalties.",
+    "applies_when": {
+      "fact": "sells",
+      "op": "not_in",
+      "values": [
+        "nothing yet"
+      ]
+    },
+    "proof": {
+      "kind": "vendor",
+      "expect": "a test-mode checkout for a buyer in a taxed region shows a tax line, or the receipt names the merchant of record as the seller"
+    },
+    "capabilities": [
+      "payments"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "PAY-06",
+    "domain": "payments",
+    "level": "should",
+    "stage": "product",
+    "title": "Prices read from the gateway",
+    "intent": "Prices and plans live in the gateway and are read by id from configuration. Reason: A price change should be a dashboard edit, not a deploy.",
+    "applies_when": {
+      "fact": "sells",
+      "op": "not_in",
+      "values": [
+        "nothing yet"
+      ]
+    },
+    "proof": {
+      "kind": "command",
+      "expect": "a search of the code finds no hard-coded amount"
+    },
+    "capabilities": [
+      "payments"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Prices may still be hard-coded instead of read from the gateway by id.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "PAY-07",
+    "domain": "payments",
+    "level": "should",
+    "stage": "operate",
+    "title": "Live purchase and refund drill",
+    "intent": "Before launch the developer makes and refunds one real low-value purchase in live mode. Reason: Live mode differs from test mode in ways only a real card shows.",
+    "applies_when": {
+      "fact": "sells",
+      "op": "not_in",
+      "values": [
+        "nothing yet"
+      ]
+    },
+    "proof": {
+      "kind": "attest",
+      "expect": "the developer confirms the purchase and the refund"
+    },
+    "capabilities": [
+      "payments"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "No real live-mode purchase and refund has been made yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "PAY-08",
+    "domain": "payments",
+    "level": "should",
+    "stage": "product",
+    "title": "Receipts and renewal notices",
+    "intent": "Receipts and renewal notices reach the customer. Reason: A charge without a receipt becomes a dispute.",
+    "applies_when": {
+      "fact": "sells",
+      "op": "not_in",
+      "values": [
+        "nothing yet"
+      ]
+    },
+    "proof": {
+      "kind": "vendor",
+      "expect": "the gateway's customer email settings are on"
+    },
+    "capabilities": [
+      "payments"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "The gateway's receipt and renewal emails are not confirmed on.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "PAY-09",
+    "domain": "payments",
+    "level": "should",
+    "stage": "product",
+    "title": "Second payment method",
+    "intent": "A second payment method the main market expects is offered. Reason: A missing local method loses the sale without an error.",
+    "applies_when": {
+      "fact": "sells",
+      "op": "not_in",
+      "values": [
+        "nothing yet"
+      ]
+    },
+    "proof": {
+      "kind": "vendor",
+      "expect": "the checkout shows the second method in test mode"
+    },
+    "capabilities": [
+      "payments"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "The second payment method your main market expects is not offered yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "PAY-10",
+    "domain": "payments",
+    "level": "could",
+    "stage": "product",
+    "title": "Annual plans",
+    "intent": "Annual plans exist at a discount. Reason: Annual plans bring cash forward and cut churn.",
+    "applies_when": {
+      "fact": "sells",
+      "op": "not_in",
+      "values": [
+        "nothing yet"
+      ]
+    },
+    "proof": {
+      "kind": "vendor",
+      "expect": "the annual price exists in the gateway"
+    },
+    "capabilities": [
+      "payments"
+    ],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "PAY-11",
+    "domain": "payments",
+    "level": "could",
+    "stage": "product",
+    "title": "Subscription layer across gateways",
+    "intent": "A subscription layer sits across gateways. Reason: Only worth it under the conditions in the subscriptions note of the payments pick.",
+    "applies_when": {
+      "fact": "sells",
+      "op": "not_in",
+      "values": [
+        "nothing yet"
+      ]
+    },
+    "proof": {
+      "kind": "vendor",
+      "expect": "the layer lists both gateways"
+    },
+    "capabilities": [
+      "payments"
+    ],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "EML-01",
+    "domain": "email",
+    "level": "must",
+    "stage": "product",
+    "title": "SPF, DKIM and DMARC published",
+    "intent": "The sending domain publishes SPF, DKIM and DMARC records. Reason: The large mailbox providers reject or junk mail without them.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the three lookups return the vendor's SPF entry, the DKIM selector the pick lists and a DMARC policy",
+      "probe": {
+        "type": "dns",
+        "domain": {
+          "input": "sending_domain",
+          "within_fact": "production_url"
+        },
+        "lookups": [
+          {
+            "record": "TXT",
+            "name": {
+              "pick_dns": "spf_name"
+            },
+            "match": {
+              "contains_pick_dns": "spf_include"
+            }
+          },
+          {
+            "record": "TXT_OR_CNAME",
+            "name": {
+              "pick_dns": "dkim_names"
+            },
+            "match": {
+              "exists": true
+            }
+          },
+          {
+            "record": "TXT",
+            "name": "_dmarc.{domain}",
+            "parent_fallback": true,
+            "match": {
+              "regex": "^v=DMARC1;.*\\bp=(none|quarantine|reject)\\b"
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [
+      "domain",
+      "email"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "EML-02",
+    "domain": "email",
+    "level": "must",
+    "stage": "product",
+    "title": "Production mail delivered",
+    "intent": "A real message sent from production is delivered. Reason: A password reset that never arrives is a lost customer.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the vendor reports the domain verified and the test message to the developer's address delivered"
+    },
+    "capabilities": [
+      "email"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "EML-03",
+    "domain": "email",
+    "level": "must",
+    "stage": "product",
+    "title": "Bounces and complaints suppressed",
+    "intent": "An address that hard-bounces or complains is never mailed again. Reason: Mailing dead addresses destroys the sender reputation for everyone else.",
+    "proof": {
+      "kind": "command",
+      "expect": "the vendor's signed test bounce and complaint events are posted, the address is suppressed, and a later send is skipped"
+    },
+    "capabilities": [
+      "email"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "EML-04",
+    "domain": "email",
+    "level": "should",
+    "stage": "product",
+    "title": "Transactional mail from a subdomain",
+    "intent": "Transactional mail is sent from a subdomain, apart from any marketing mail. Reason: Marketing complaints then cannot sink password resets.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the verified sending domain is a subdomain"
+    },
+    "capabilities": [
+      "domain",
+      "email"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Transactional mail is not yet sent from its own subdomain.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "EML-05",
+    "domain": "email",
+    "level": "should",
+    "stage": "product",
+    "title": "Mail sent from the queue",
+    "intent": "Every message is sent from the queue with retries. Reason: A vendor hiccup should delay a message, not fail a sign-up.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test asserts a send is enqueued"
+    },
+    "capabilities": [
+      "email"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Mail is not yet proven to be sent from the queue with retries.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "EML-06",
+    "domain": "email",
+    "level": "should",
+    "stage": "product",
+    "title": "Plain-text parts",
+    "intent": "Every template has a plain-text part. Reason: Mail without one scores worse with spam filters.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test renders each template and asserts both parts"
+    },
+    "capabilities": [
+      "email"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Mail templates are not yet proven to have a plain-text part.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "EML-07",
+    "domain": "email",
+    "level": "should",
+    "stage": "operate",
+    "title": "Strict DMARC policy",
+    "intent": "The DMARC policy is quarantine or reject once reports are clean for 30 days. Reason: A policy of none only watches; it does not stop spoofing.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the record shows the stricter policy",
+      "probe": {
+        "type": "dns",
+        "domain": {
+          "input": "sending_domain",
+          "within_fact": "production_url"
+        },
+        "lookups": [
+          {
+            "record": "TXT",
+            "name": "_dmarc.{domain}",
+            "parent_fallback": true,
+            "match": {
+              "regex": "^v=DMARC1;.*\\bp=(quarantine|reject)\\b"
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [
+      "domain",
+      "email"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "The DMARC policy is not yet quarantine or reject.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "EML-08",
+    "domain": "email",
+    "level": "could",
+    "stage": "product",
+    "title": "Reply-to address someone reads",
+    "intent": "Replies go to an address someone reads. Reason: Customers answer receipts with real questions.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test asserts the reply-to header"
+    },
+    "capabilities": [
+      "email"
+    ],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "EML-09",
+    "domain": "email",
+    "level": "could",
+    "stage": "scaffold",
+    "title": "Local mail catcher",
+    "intent": "Development mail is caught locally and never sent. Reason: It keeps test mail away from real people.",
+    "proof": {
+      "kind": "command",
+      "expect": "a local send appears in the catcher"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SHIP-01",
+    "domain": "ship",
+    "level": "must",
+    "stage": "scaffold",
+    "title": "CI on every push, default branch green",
+    "intent": "CI runs lint, tests, the secret scan and the dependency scan on every push, and the default branch is green. Reason: A check that is not automatic is skipped under pressure.",
+    "proof": {
+      "kind": "command",
+      "expect": "the git host's run list shows the latest default-branch run succeeded with the four steps"
+    },
+    "capabilities": [
+      "git_host"
+    ],
+    "enforcement": [
+      "server",
+      "hook"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SHIP-02",
+    "domain": "ship",
+    "level": "must",
+    "stage": "scaffold",
+    "title": "Container image from the repository",
+    "intent": "The app builds as a container image from the repository alone. Reason: It is the exit path: any host can run a container.",
+    "proof": {
+      "kind": "command",
+      "expect": "the CI run's image build step passed"
+    },
+    "capabilities": [
+      "git_host"
+    ],
+    "enforcement": [
+      "server",
+      "hook"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SHIP-03",
+    "domain": "ship",
+    "level": "must",
+    "stage": "deploy",
+    "title": "Production deployed only by the pipeline",
+    "intent": "Production is deployed only by the pipeline, from the production branch, after CI passes. Reason: Hand deploys ship untested code and leave no record.",
+    "proof": {
+      "kind": "command",
+      "expect": "the host's deploy record shows the commit of the latest green CI run"
+    },
+    "capabilities": [
+      "git_host",
+      "host"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SHIP-04",
+    "domain": "ship",
+    "level": "must",
+    "stage": "deploy",
+    "title": "Migrations run in the pipeline",
+    "intent": "Database migrations run in the pipeline before the new version takes traffic. Reason: A forgotten migration is the most common broken deploy.",
+    "proof": {
+      "kind": "command",
+      "expect": "the deploy log shows the migration step and its exit"
+    },
+    "capabilities": [
+      "git_host",
+      "host"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SHIP-05",
+    "domain": "ship",
+    "level": "must",
+    "stage": "deploy",
+    "title": "Nightly off-host database dump",
+    "intent": "A database dump is written every day to private storage outside the host and kept for 30 days. Reason: Hosts lose data and suspend accounts.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the bucket listing shows a dump from the last 24 hours",
+      "fresh_for": 30
+    },
+    "capabilities": [
+      "object_storage"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SHIP-06",
+    "domain": "ship",
+    "level": "must",
+    "stage": "operate",
+    "title": "Restore drill",
+    "intent": "The latest dump restores into a scratch database and the row counts match. Reason: A backup that has never been restored is a hope.",
+    "proof": {
+      "kind": "command",
+      "expect": "the restore command's exit and the row counts of three tables",
+      "fresh_for": 90
+    },
+    "capabilities": [
+      "object_storage"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SHIP-07",
+    "domain": "ship",
+    "level": "should",
+    "stage": "deploy",
+    "title": "App, worker and database only",
+    "intent": "Production is app, worker and database; any further service has a written reason in the constitution. Reason: Services added without a reason are never removed.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the host's service list matches the constitution"
+    },
+    "capabilities": [
+      "host"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "The host's services are not yet checked against the constitution.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "SHIP-08",
+    "domain": "ship",
+    "level": "should",
+    "stage": "product",
+    "title": "Feature flag switch-off",
+    "intent": "A feature flag can switch a feature off in production without a deploy. Reason: The fastest fix for a bad feature is turning it off.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "a test flag is flipped and the app's answer changes"
+    },
+    "capabilities": [
+      "analytics"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "No feature flag has switched a feature off in production yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "SHIP-09",
+    "domain": "ship",
+    "level": "should",
+    "stage": "deploy",
+    "title": "One-step rollback",
+    "intent": "A deploy can be rolled back in one step, and the runbook names it. Reason: The roll back path is learned calmly or during an outage.",
+    "proof": {
+      "kind": "command",
+      "expect": "one roll back and roll forward on production before launch"
+    },
+    "capabilities": [
+      "host"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "A one-step rollback has not been practised on production yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "SHIP-10",
+    "domain": "ship",
+    "level": "should",
+    "stage": "deploy",
+    "title": "Health-checked deploys",
+    "intent": "A new version takes traffic only after its health check passes. Reason: It turns a broken build into a failed deploy, not downtime.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the deploy log shows the health check succeeding before the switch"
+    },
+    "capabilities": [
+      "host"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Deploys are not yet shown to wait for the health check before taking traffic.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "SHIP-11",
+    "domain": "ship",
+    "level": "should",
+    "stage": "scaffold",
+    "title": "Protected production branch",
+    "intent": "The production branch refuses force pushes and requires CI, where the git host's plan offers it. Reason: It keeps SHIP-03 true when someone is in a hurry.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the git host reports the protection"
+    },
+    "capabilities": [
+      "git_host"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "The production branch does not yet refuse force pushes and require CI.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "SHIP-12",
+    "domain": "ship",
+    "level": "could",
+    "stage": "deploy",
+    "title": "Preview environments",
+    "intent": "Each pull request gets a preview environment. Reason: Reviewing a running page beats reading a diff.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "a preview address exists for a test pull request"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "SHIP-13",
+    "domain": "ship",
+    "level": "could",
+    "stage": "deploy",
+    "title": "Staging environment",
+    "intent": "A staging environment mirrors production. Reason: Worth its cost once a bad deploy costs revenue.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the host lists it"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "OPS-01",
+    "domain": "ops",
+    "level": "must",
+    "stage": "foundation",
+    "title": "Honest health endpoint",
+    "intent": "A health endpoint answers 200 only when the app can reach its database. Reason: Monitors, deploys and the host all need one honest answer.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the health path returns 200 with an ok status",
+      "probe": {
+        "type": "http",
+        "base": [
+          "local_url",
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": {
+              "fact": "health_path"
+            },
+            "match": {
+              "status": 200,
+              "body_match": [
+                "\\bok\\b"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server",
+      "hook"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "OPS-02",
+    "domain": "ops",
+    "level": "must",
+    "stage": "operate",
+    "title": "Outside uptime monitor",
+    "intent": "An outside monitor checks the production health endpoint at least every five minutes. Reason: Customers should not be the monitoring.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the monitor exists, targets the production health address, and its last check passed"
+    },
+    "capabilities": [
+      "uptime"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "OPS-03",
+    "domain": "ops",
+    "level": "must",
+    "stage": "operate",
+    "title": "Alerts reach the developer",
+    "intent": "Alerts for downtime, a new error type and an error spike reach the developer's phone or inbox. Reason: An alert rule proves nothing until one alert has arrived.",
+    "proof": {
+      "kind": "attest",
+      "expect": "after a test alert is fired, the developer confirms it arrived on the channel named in the constitution"
+    },
+    "capabilities": [
+      "error_tracker"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "OPS-04",
+    "domain": "ops",
+    "level": "must",
+    "stage": "operate",
+    "title": "Runbook with six headings",
+    "intent": "`RUNBOOK.md` exists with six headings: deploy, roll back, restore, rotate a secret, read logs, vendor contacts. Reason: At three in the morning nobody remembers the restore command.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the file exists and contains the six headings",
+      "probe": {
+        "type": "file",
+        "checks": [
+          {
+            "check": "contains",
+            "path_any": [
+              "RUNBOOK.md"
+            ],
+            "patterns": [
+              "^#+ .*deploy",
+              "^#+ .*roll ?back",
+              "^#+ .*restore",
+              "^#+ .*rotate",
+              "^#+ .*logs",
+              "^#+ .*vendor contacts"
+            ]
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "OPS-05",
+    "domain": "ops",
+    "level": "should",
+    "stage": "operate",
+    "title": "Heartbeat for scheduled jobs",
+    "intent": "The nightly backup and every scheduled job report to a heartbeat monitor. Reason: Scheduled jobs fail silently by nature.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the monitor shows a check-in from the last run"
+    },
+    "capabilities": [
+      "uptime"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "The nightly backup and scheduled jobs do not report to a heartbeat monitor yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "OPS-06",
+    "domain": "ops",
+    "level": "should",
+    "stage": "operate",
+    "title": "Incident status page",
+    "intent": "A public page or note tells customers about incidents. Reason: It cuts support mail during an outage.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the status address answers",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": "/status",
+            "match": {
+              "status": 200
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [
+      "uptime"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Customers have no status page or note for incidents yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "OPS-07",
+    "domain": "ops",
+    "level": "should",
+    "stage": "operate",
+    "title": "Secret rotation drill",
+    "intent": "One secret was rotated as a drill, following the runbook. Reason: Rotation is urgent exactly when it is first needed.",
+    "proof": {
+      "kind": "attest",
+      "expect": "the developer confirms the rotation and that the app kept working"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "No secret has been rotated as a drill yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "OPS-08",
+    "domain": "ops",
+    "level": "should",
+    "stage": "operate",
+    "title": "Spending limit or alert",
+    "intent": "Host spending has a limit or an alert at the constitution's budget. Reason: A loop or an attack should not become a bill.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the host shows the limit or alert"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Host spending has no limit or alert at your budget yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "OPS-09",
+    "domain": "ops",
+    "level": "could",
+    "stage": "operate",
+    "title": "Alert escalation",
+    "intent": "Alerts escalate to a second contact after a set time. Reason: One person sleeps and travels.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the escalation rule exists"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "OPS-10",
+    "domain": "ops",
+    "level": "could",
+    "stage": "operate",
+    "title": "Weekly operations note",
+    "intent": "A short weekly note records errors, uptime and spend. Reason: Trends are invisible day to day.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the note for the last week exists",
+      "probe": {
+        "type": "file",
+        "checks": [
+          {
+            "check": "exists",
+            "path_glob": "ops/weekly/*.md",
+            "newer_than_days": 7
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "LEG-01",
+    "domain": "legal",
+    "level": "must",
+    "stage": "surface",
+    "title": "Privacy policy naming real vendors",
+    "intent": "A privacy policy is live at `/privacy`, linked from the home page, and names every vendor in the Picks table that receives personal data. Reason: It is required wherever customers are, and vendors require one too.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the page answers 200, the home page links to it, and its text contains each such vendor's name",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": "/privacy",
+            "match": {
+              "status": 200,
+              "body_contains_picks": "personal_data"
+            }
+          },
+          {
+            "path": "/",
+            "match": {
+              "links_to": [
+                "/privacy"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "LEG-02",
+    "domain": "legal",
+    "level": "must",
+    "stage": "surface",
+    "title": "Terms of service live",
+    "intent": "Terms of service are live at `/terms` and linked from the home page and the sign-up screen. Reason: Without terms there is no agreed limit on what the developer owes a customer.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the page answers 200 and the home page links to it",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": "/terms",
+            "match": {
+              "status": 200
+            }
+          },
+          {
+            "path": "/",
+            "match": {
+              "links_to": [
+                "/terms"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "LEG-03",
+    "domain": "legal",
+    "level": "must",
+    "stage": "surface",
+    "title": "No tracker before consent",
+    "intent": "No non-essential cookie or tracker is set before consent. Reason: It is the most checked and most fined privacy rule.",
+    "proof": {
+      "kind": "command",
+      "expect": "a headless browser with a fresh profile loads the home page and the sign-up page, and every cookie and storage key is on the policy's essential list"
+    },
+    "capabilities": [
+      "browser"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "LEG-04",
+    "domain": "legal",
+    "level": "should",
+    "stage": "product",
+    "title": "Self-serve data export and deletion",
+    "intent": "A user can export and delete their account data without contacting the developer. Reason: The request is a legal right in several markets and a support cost everywhere.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test exports and then deletes a test account"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Users cannot export and delete their own data yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "LEG-05",
+    "domain": "legal",
+    "level": "should",
+    "stage": "product",
+    "title": "Terms acceptance recorded",
+    "intent": "Sign-up records which version of the terms was accepted, and when. Reason: It is the evidence in any later dispute.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test finds the stored version and time"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Sign-up does not yet record which terms version was accepted, and when.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "LEG-06",
+    "domain": "legal",
+    "level": "should",
+    "stage": "surface",
+    "title": "Data processing agreements",
+    "intent": "A data processing agreement is accepted with every vendor that holds personal data. Reason: Business customers ask for the list before buying.",
+    "proof": {
+      "kind": "attest",
+      "expect": "the developer confirms each vendor on the list"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Data processing agreements are not confirmed with every vendor holding personal data.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "LEG-07",
+    "domain": "legal",
+    "level": "should",
+    "stage": "handoff",
+    "title": "Lawyer review of the drafts",
+    "intent": "A lawyer has reviewed the drafts. Reason: Warden drafts from facts; only a lawyer knows the developer's market.",
+    "proof": {
+      "kind": "attest",
+      "expect": "the developer confirms the review and its date"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "A lawyer has not reviewed the legal drafts yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "LEG-08",
+    "domain": "legal",
+    "level": "could",
+    "stage": "surface",
+    "title": "Vendor and region list page",
+    "intent": "A page lists vendors that process data and their regions. Reason: It answers a common question from business buyers.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the page answers",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": "/subprocessors",
+            "match": {
+              "status": 200
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "LEG-09",
+    "domain": "legal",
+    "level": "could",
+    "stage": "surface",
+    "title": "Privacy choices link",
+    "intent": "A privacy choices link sits in the footer. Reason: It is expected in some markets even without a banner.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the home page contains the link",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": "/",
+            "match": {
+              "body_match": [
+                "privacy choices"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "GRO-01",
+    "domain": "growth",
+    "level": "must",
+    "stage": "surface",
+    "title": "Meta and Open Graph tags",
+    "intent": "Public pages have a title, a meta description, a canonical link, and Open Graph title, description and image. Reason: They decide how the product looks in search results and shared links.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the home page's markup contains the six tags",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": "/",
+            "match": {
+              "body_match": [
+                "<title[\\s>]",
+                "<meta[^>]+name=[\"']description[\"']",
+                "<link[^>]+rel=[\"']canonical[\"']",
+                "<meta[^>]+property=[\"']og:title[\"']",
+                "<meta[^>]+property=[\"']og:description[\"']",
+                "<meta[^>]+property=[\"']og:image[\"']"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "GRO-02",
+    "domain": "growth",
+    "level": "must",
+    "stage": "surface",
+    "title": "robots.txt and sitemap",
+    "intent": "`robots.txt` and `sitemap.xml` are served, and the sitemap lists the public pages. Reason: Crawlers find pages through them.",
+    "proof": {
+      "kind": "probe",
+      "expect": "both answer 200 and the sitemap contains the home page address",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": "/robots.txt",
+            "match": {
+              "status": 200
+            }
+          },
+          {
+            "path": "/sitemap.xml",
+            "match": {
+              "status": 200,
+              "body_contains_base": true
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "GRO-03",
+    "domain": "growth",
+    "level": "must",
+    "stage": "product",
+    "title": "Activation event captured",
+    "intent": "The activation event is named in the constitution and captured when a test user reaches it. Reason: Without a measured first moment of value, onboarding cannot be improved.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "an analytics query returns the event for the test user"
+    },
+    "capabilities": [
+      "analytics"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "GRO-04",
+    "domain": "growth",
+    "level": "should",
+    "stage": "surface",
+    "title": "Search Console verified",
+    "intent": "The site is verified in Search Console and the sitemap is submitted. Reason: It is the only view of how search sees the site.",
+    "proof": {
+      "kind": "attest",
+      "expect": "the developer confirms both"
+    },
+    "capabilities": [
+      "domain"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "The site is not verified in Search Console with the sitemap submitted yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "GRO-05",
+    "domain": "growth",
+    "level": "should",
+    "stage": "surface",
+    "title": "Activation within five steps",
+    "intent": "A new user reaches the activation event in at most five steps. Reason: Each extra step loses users.",
+    "proof": {
+      "kind": "command",
+      "expect": "an end-to-end test walks the first-run path and counts the steps"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "The first-run path is not yet proven to reach the activation event in five steps or fewer.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "GRO-06",
+    "domain": "growth",
+    "level": "should",
+    "stage": "product",
+    "title": "Visit-to-payment funnel",
+    "intent": "A funnel from visit to sign-up to activation to payment exists. Reason: It shows which step to fix first.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the funnel exists"
+    },
+    "capabilities": [
+      "analytics"
+    ],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "No funnel from visit to sign-up to activation to payment exists yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "GRO-07",
+    "domain": "growth",
+    "level": "should",
+    "stage": "surface",
+    "title": "Content without scripts",
+    "intent": "Public pages show their content without scripts. Reason: Crawlers and link previews do not run scripts reliably.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the home page's markup contains its main heading",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": "/",
+            "match": {
+              "body_match": [
+                "<h1[\\s>]"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Public pages are not yet proven to show their content without scripts.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "GRO-08",
+    "domain": "growth",
+    "level": "should",
+    "stage": "surface",
+    "title": "Structured data",
+    "intent": "Public pages carry structured data for the product and the organisation. Reason: It earns richer search results.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the home page's markup contains the structured data block",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": "/",
+            "match": {
+              "body_match": [
+                "<script[^>]+type=[\"']application/ld\\+json[\"']"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Public pages carry no structured data yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "GRO-09",
+    "domain": "growth",
+    "level": "could",
+    "stage": "surface",
+    "title": "Changelog page",
+    "intent": "A changelog page exists. Reason: It shows visitors the product is alive.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the page answers",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": "/changelog",
+            "match": {
+              "status": 200
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "GRO-10",
+    "domain": "growth",
+    "level": "could",
+    "stage": "product",
+    "title": "Welcome messages",
+    "intent": "Three welcome messages follow sign-up. Reason: They bring back users who left before activating.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test finds the three scheduled sends"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "GRO-11",
+    "domain": "growth",
+    "level": "could",
+    "stage": "product",
+    "title": "Referral links",
+    "intent": "Users can share a referral link. Reason: Worth building once activation works.",
+    "proof": {
+      "kind": "command",
+      "expect": "a test follows a link and finds the credit"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "BUG-01",
+    "domain": "bugs",
+    "level": "must",
+    "stage": "deploy",
+    "title": "Release equals the deployed commit",
+    "intent": "Every error report carries a release, and the release is the deployed commit. Reason: \"Which deploy broke it\" should be a field, not an investigation.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the test error shows a release equal to the commit the host reports as deployed"
+    },
+    "capabilities": [
+      "error_tracker"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "BUG-02",
+    "domain": "bugs",
+    "level": "must",
+    "stage": "foundation",
+    "title": "Request id on every response",
+    "intent": "Every response carries a request id header, and the same id is in that request's log lines and error reports. Reason: It is the one key that joins a customer's report to the logs.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the health path's response carries the header",
+      "probe": {
+        "type": "http",
+        "base": [
+          "local_url",
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": {
+              "fact": "health_path"
+            },
+            "match": {
+              "any_of": [
+                {
+                  "headers": [
+                    "x-request-id"
+                  ]
+                },
+                {
+                  "headers": [
+                    "request-id"
+                  ]
+                },
+                {
+                  "headers": [
+                    "x-correlation-id"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "server",
+      "hook"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "BUG-03",
+    "domain": "bugs",
+    "level": "must",
+    "stage": "deploy",
+    "title": "Readable production stack traces",
+    "intent": "A production stack trace shows original file names and line numbers. Reason: A minified trace cannot be read.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "the test error's top frame names a file and line that exist in the repository"
+    },
+    "capabilities": [
+      "error_tracker"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "BUG-04",
+    "domain": "bugs",
+    "level": "must",
+    "stage": "operate",
+    "title": "Debug drill",
+    "intent": "The debug drill works: starting from a request id alone, the log lines, the error and the user are found. Reason: The first real incident should not also be the first attempt.",
+    "proof": {
+      "kind": "command",
+      "expect": "a failing production request is made, its id is taken from the header, and the log query and the tracker query that return it are shown"
+    },
+    "capabilities": [
+      "host",
+      "error_tracker"
+    ],
+    "enforcement": [
+      "server"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "BUG-05",
+    "domain": "bugs",
+    "level": "should",
+    "stage": "operate",
+    "title": "First-response list in the runbook",
+    "intent": "The runbook has a first-response list: status, last deploy, error spike, roll back. Reason: A list beats memory under stress.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the runbook contains the heading",
+      "probe": {
+        "type": "file",
+        "checks": [
+          {
+            "check": "contains",
+            "path_any": [
+              "RUNBOOK.md"
+            ],
+            "patterns": [
+              "^#+ .*first response"
+            ]
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "The runbook has no first-response list yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "BUG-06",
+    "domain": "bugs",
+    "level": "should",
+    "stage": "product",
+    "title": "Request id on error pages",
+    "intent": "Error pages show the request id and a support contact. Reason: It lets a customer report the one thing that finds the bug.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the production 404 page contains both",
+      "probe": {
+        "type": "http",
+        "base": [
+          "production_url"
+        ],
+        "requests": [
+          {
+            "path": {
+              "missing": true
+            },
+            "match": {
+              "status": 404,
+              "body_match": [
+                "request id",
+                "support|contact|mailto:"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "Error pages do not show the request id and a support contact yet.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "BUG-07",
+    "domain": "bugs",
+    "level": "should",
+    "stage": "scaffold",
+    "title": "One-command local start",
+    "intent": "One command starts the app, the database and the worker locally with seed data. Reason: A bug that cannot be reproduced locally takes ten times longer.",
+    "proof": {
+      "kind": "command",
+      "expect": "the command runs and the health path answers"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "No single command yet starts the app, database and worker locally with seed data.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "BUG-08",
+    "domain": "bugs",
+    "level": "should",
+    "stage": "scaffold",
+    "title": "Bug fixes start with a failing test",
+    "intent": "The agent instruction file states that a bug fix starts with a failing test. Reason: Agents fix symptoms unless a failing test pins the cause.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the file contains the rule",
+      "probe": {
+        "type": "file",
+        "checks": [
+          {
+            "check": "contains",
+            "path_any": [
+              "AGENTS.md",
+              "CLAUDE.md",
+              "GEMINI.md",
+              ".github/copilot-instructions.md"
+            ],
+            "patterns": [
+              "failing test"
+            ]
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "nag"
+    ],
+    "nag": "The agent instruction file does not yet say that a bug fix starts with a failing test.",
+    "since": "1.0.0"
+  },
+  {
+    "id": "BUG-09",
+    "domain": "bugs",
+    "level": "could",
+    "stage": "operate",
+    "title": "One trace across app and worker",
+    "intent": "One trace id follows a request from the app into the worker. Reason: It matters once work is split across processes.",
+    "proof": {
+      "kind": "vendor",
+      "expect": "a trace shows both"
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  },
+  {
+    "id": "BUG-10",
+    "domain": "bugs",
+    "level": "could",
+    "stage": "scaffold",
+    "title": "Bug report template",
+    "intent": "The repository has a bug report template that asks for the request id. Reason: It gets the useful fact into the first message.",
+    "proof": {
+      "kind": "probe",
+      "expect": "the template exists",
+      "probe": {
+        "type": "file",
+        "checks": [
+          {
+            "check": "exists",
+            "path_glob": ".github/ISSUE_TEMPLATE/*bug*"
+          }
+        ]
+      }
+    },
+    "capabilities": [],
+    "enforcement": [
+      "once"
+    ],
+    "since": "1.0.0"
+  }
+]
