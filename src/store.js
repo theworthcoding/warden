@@ -110,12 +110,23 @@ export class Store {
     return s;
   }
 
+  // Keep malformed bytes until a transaction can save them before replacing local.json.
   readLocal() {
+    let bytes;
     try {
-      const l = JSON.parse(readFileSync(this.localPath, 'utf8'));
-      return { ...emptyLocal(), ...l, session: { count: 0, ...l.session } };
+      bytes = readFileSync(this.localPath);
     } catch {
       return emptyLocal();
+    }
+    try {
+      const l = JSON.parse(bytes.toString('utf8'));
+      const local = { ...emptyLocal(), ...l, session: { count: 0, ...l.session } };
+      delete local.corrupt;
+      return local;
+    } catch {
+      const local = emptyLocal();
+      Object.defineProperty(local, 'corrupt', { value: bytes });
+      return local;
     }
   }
 
@@ -273,6 +284,11 @@ export class Store {
       const stateData = tx.stateDirty ? JSON.stringify(stateObj, null, 2) + '\n' : undefined;
       const localData = tx.localDirty ? JSON.stringify(localObj, null, 2) + '\n' : undefined;
       const logData = tx.logs.length ? tx.logs.map((l) => JSON.stringify(l)).join('\n') + '\n' : undefined;
+      if (tx.localDirty && localObj.corrupt) {
+        const backup = `${this.localPath}.corrupt-${Date.now()}-${randomBytes(4).toString('hex')}`;
+        this.writeAtomic(backup, localObj.corrupt, { mode: 0o600, flush: true });
+        syncDirectory(this.dir);
+      }
       if (tx.waiver) {
         const log = Buffer.concat([readOptional(this.logPath) ?? Buffer.alloc(0), Buffer.from(logData)]);
         this.commitWaiver([stateData, localData, log, tx.waiver.constitution]);

@@ -162,12 +162,12 @@ test('P1-7 waiver reasons: a credential in a typed waiver line, a terminal waive
   const h = rawHook('claude', 'prompt', P.claude.prompt(s.dir, `warden waive SEC-09: our key ${SAMPLE} has no forms`));
   assert.equal(h.status, 0);
   assert.deepEqual(readJson(s.dir, 'local.json').grants ?? [], []);
-  assert.match(h.out.hookSpecificOutput.additionalContext, /credential pattern \(live payment key\)/);
+  assert.match(h.out.hookSpecificOutput.additionalContext, /credential\b.*\(live payment key\)/);
   assert.ok(!JSON.stringify(h.out).includes(SAMPLE));
   // Terminal.
   const t = spawnSync(process.execPath, [BIN, 'waive', 'SEC-09', `our key ${SAMPLE} has no forms`], { cwd: s.dir, encoding: 'utf8' });
   assert.equal(t.status, 1, t.stdout);
-  assert.match(t.stderr, /credential pattern \(live payment key\)/);
+  assert.match(t.stderr, /credential\b.*\(live payment key\)/);
   assert.ok(!t.stderr.includes(SAMPLE));
   // A grant already in local.json (written by an older shim, or by hand).
   editLocal(s.dir, (l) => (l.grants = [{ target: 'SEC-09', reason: `our key ${SAMPLE} has no forms`, at: new Date().toISOString() }]));

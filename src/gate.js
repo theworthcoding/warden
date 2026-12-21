@@ -50,6 +50,8 @@ export function scanInput(input, path = 'input') {
   }
   if (input && typeof input === 'object') {
     for (const [k, v] of Object.entries(input)) {
+      const kcls = credentialClass(k);
+      if (kcls) return { field: 'an input name', cls: kcls };
       const hit = scanInput(v, Array.isArray(input) ? `${path}[${k}]` : k);
       if (hit) return hit;
     }
@@ -71,22 +73,67 @@ const KEY_EXT = /\.(pem|key|p12|pfx|jks|keystore|tfvars)$/i;
 const KEY_NAMES = /^id_(rsa|ed25519|ecdsa)(\..*)?$/;
 const TOOL_CREDS = new Set(['.npmrc', '.pypirc', '.netrc', 'auth.json', 'credentials.json']);
 const SECRET_DIRS = new Set(['.aws', '.ssh', '.gnupg', '.kube', '.docker']);
+const GLOB = /[*?[]/;
 
+// Case-insensitive: macOS and Windows file systems are, so `.ENV` is `.env` there.
 export function isSecretPath(p, extra = []) {
   if (!p) return false;
-  const norm = String(p).replace(/\\/g, '/').replace(/^\.\//, '');
+  const norm = String(p).replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+  if (GLOB.test(norm)) return globMaySecret(norm, extra);
   const name = basename(norm);
   const parts = norm.split('/');
-  if (name === '.env' || (name.startsWith('.env.') && !/(example|sample|template)$/i.test(name))) return true;
+  if (name === '.env' || (name.startsWith('.env.') && !/(example|sample|template)$/.test(name))) return true;
   if (KEY_EXT.test(name) || KEY_NAMES.test(name)) return true;
   if (TOOL_CREDS.has(name)) return true;
   if (parts.slice(0, -1).some((d) => SECRET_DIRS.has(d))) return true;
   if (norm === 'config/master.key' || norm.endsWith('/config/master.key')) return true;
   if (name.startsWith('secrets.')) return true;
   for (const e of extra) {
-    const x = e.replace(/^\.\//, '');
+    const x = e.replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
     if (!x) continue;
     if (x.endsWith('/') ? norm.startsWith(x) || norm.includes(`/${x}`) : norm === x || norm.endsWith(`/${x}`) || name === x) return true;
+  }
+  return false;
+}
+
+function globPattern(glob) {
+  const escape = (s) => s.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+  const pattern = glob.replace(/\[[^\]]+\]|./gs, (part) => {
+    if (part === '*') return '.*';
+    if (part === '?') return '.';
+    if (part.startsWith('[') && part.length > 2) {
+      const cls = part.replace(/^\[!/, '[^');
+      try {
+        return new RegExp(cls).source;
+      } catch {}
+    }
+    return escape(part);
+  });
+  return new RegExp(`^${pattern}$`);
+}
+
+export const globMatchesName = (glob, name) => globPattern(glob).test(name);
+
+// Match protected directory names and representative filenames without expanding the glob on disk.
+const SECRET_SAMPLES = ['.env', '.env.local', '.env.production', 'id_rsa', 'id_ed25519', 'id_ecdsa', 'server.pem', 'server.key', 'cert.p12', 'app.pfx', 'app.jks', 'app.keystore', 'prod.tfvars', ...TOOL_CREDS, 'secrets.yml', 'master.key'];
+function globMaySecret(glob, extra) {
+  const dir = glob.includes('/') ? glob.slice(0, glob.lastIndexOf('/') + 1) : '';
+  const base = glob.slice(dir.length);
+  if (dir && isSecretPath(`${dir.replace(/[*?[]/g, 'x')}x`, extra)) return true;
+  for (const component of dir.split('/')) {
+    if (component.startsWith('.') && [...SECRET_DIRS].some((name) => globMatchesName(component, name))) return true;
+  }
+  const re = globPattern(base);
+  const stem = base.split(GLOB)[0];
+  const samples = [...SECRET_SAMPLES, ...extra.map((e) => basename(e.replace(/\\/g, '/').toLowerCase()))];
+  for (const name of samples) {
+    if (name.startsWith('.') && !/^[.[]/.test(base)) continue;
+    if (re.test(name)) return true;
+    const dot = name.indexOf('.');
+    if (stem && dot >= 0) {
+      const withStem = stem + name.slice(dot);
+      if (re.test(withStem) && isSecretPath(withStem, extra)) return true;
+    }
   }
   return false;
 }
