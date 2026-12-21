@@ -1,0 +1,17 @@
+{
+  "name": "warden",
+  "description": "Warden: a proven production baseline for a new SaaS, enforced by your coding agent.",
+  "owner": {
+    "name": "theworthcoding",
+    "url": "https://github.com/theworthcoding"
+  },
+  "plugins": [
+    {
+      "name": "warden",
+      "source": "./",
+      "description": "Makes an AI coding agent set up a new SaaS with a proven production baseline.",
+      "homepage": "https://github.com/theworthcoding/warden",
+      "license": "MIT"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "warden": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@theworthcoding/warden@0.1.0",
+        "mcp"
+      ]
+    }
+  }
+}

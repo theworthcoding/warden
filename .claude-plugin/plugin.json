@@ -1,0 +1,18 @@
+{
+  "name": "warden",
+  "version": "0.1.0",
+  "description": "Makes an AI coding agent set up a new SaaS with a proven production baseline.",
+  "author": {
+    "name": "theworthcoding",
+    "url": "https://github.com/theworthcoding"
+  },
+  "homepage": "https://github.com/theworthcoding/warden",
+  "repository": "https://github.com/theworthcoding/warden",
+  "license": "MIT",
+  "keywords": [
+    "saas",
+    "production",
+    "baseline",
+    "guardrails"
+  ]
+}
