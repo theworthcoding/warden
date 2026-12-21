@@ -4,7 +4,13 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const BIN = fileURLToPath(new URL('../bin/warden.js', import.meta.url));
-const run = (...args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', input: '' });
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// Run in an empty folder: `install` writes into the repository it runs in.
+const cwd = mkdtempSync(join(tmpdir(), 'warden-cli-'));
+const run = (...args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', input: '', cwd });
 
 test('an unknown subcommand prints the four names and fails', () => {
   const r = run('nope');
@@ -17,5 +23,5 @@ test('each subcommand dispatches to its module', () => {
     const r = run(name);
     assert.doesNotMatch(r.stderr, /Unknown subcommand/, name);
   }
-  assert.equal(run('hook').status, 0, 'the hook allows until it is built');
+  assert.equal(run('hook').status, 0, 'the hook always exits zero');
 });

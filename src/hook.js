@@ -1,4 +1,393 @@
-// Placeholder until the hook shim is built. A hook must never lock the developer out, so it allows.
-export async function run() {
+// The `hook` subcommand: the hook shim (specs/hooks.md). Reads the agent's payload on standard input,
+// answers allow, deny, ask or inject, and always exits zero. Node built-ins only; no network.
+import { readFileSync, existsSync } from 'node:fs';
+import { join, relative, isAbsolute, resolve } from 'node:path';
+import { createHash, randomBytes } from 'node:crypto';
+import { catalog, text } from './catalog.js';
+import { findRepo, Store } from './store.js';
+import { readConstitution } from './constitution.js';
+import { allHeaders, matches } from './gotchas.js';
+import * as G from './gate.js';
+
+const AGENTS = ['claude', 'codex', 'copilot', 'antigravity'];
+const EVENTS = ['session_start', 'prompt', 'pre_tool'];
+const DOUBLE_RUN_MS = 2000;
+const MAX_START_CHARS = 1500;
+const STATE_FILES = ['.warden/state.json', '.warden/log.jsonl', '.warden/local.json'];
+const BOARD = (p) => p === 'BOARD.md' || p.startsWith('board/');
+const INSTRUCTION_FILES = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md'];
+const WARDEN_TOOLS = ['doctor', 'init', 'state', 'capability_report', 'tier_start', 'stage_next', 'procedure_get', 'rule_list', 'pick_resolve', 'probe_run', 'evidence_record', 'checkpoint_record', 'stage_complete', 'waiver_record', 'rule_reopen', 'owed_update', 'catalog_update', 'gotchas_get'];
+
+// ---------- normalisers (specs/hooks.md section 2.1; tool names: specs/adapters/*, read 2026-12-22) ----------
+
+const isWardenTool = (name) => /warden/i.test(name) && WARDEN_TOOLS.some((t) => name.endsWith(t));
+
+// Paths and content out of a Codex-style patch ("*** Add File: p", "*** Update File: p", "*** Move to: p").
+function parsePatch(patch) {
+  const paths = [];
+  const added = [];
+  for (const l of String(patch).split('\n')) {
+    const m = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/.exec(l) || /^\*\*\* Move to: (.+)$/.exec(l);
+    if (m) paths.push(m[1].trim());
+    else if (l.startsWith('+') && !l.startsWith('+++')) added.push(l.slice(1));
+  }
+  return { paths, content: added.join('\n') };
+}
+
+const CLASS = {
+  claude: {
+    Read: 'read', Grep: 'read', Edit: 'write', MultiEdit: 'write', Write: 'write', NotebookEdit: 'write', Bash: 'shell',
+  },
+  codex: { Bash: 'shell', exec_command: 'shell', shell: 'shell', local_shell: 'shell', apply_patch: 'write', Edit: 'write', Write: 'write' },
+  copilot: { view: 'read', create: 'write', edit: 'write', str_replace_editor: 'write', apply_patch: 'write', bash: 'shell', powershell: 'shell' },
+  antigravity: { read_file: 'read', write_file: 'write', edit_file: 'write', run_command: 'shell' },
+};
+
+function toolCall(agent, p) {
+  if (agent === 'antigravity') {
+    const name = p.toolCall?.name ?? '';
+    const args = p.toolCall?.args ?? {};
+    if (name === 'call_mcp_tool') return { name: `${args.ServerName}:${args.ToolName}`, args, mcp: true };
+    return { name, args };
+  }
+  if (agent === 'copilot' && 'toolName' in p) {
+    let args = p.toolArgs;
+    if (typeof args === 'string') {
+      try {
+        args = JSON.parse(args);
+      } catch {
+        args = { raw: args };
+      }
+    }
+    return { name: p.toolName ?? '', args: args ?? {} };
+  }
+  return { name: p.tool_name ?? '', args: p.tool_input ?? {} };
+}
+
+export function normalise(agent, event, p) {
+  const n = { agent, event };
+  if (event === 'prompt') n.prompt = p.prompt ?? p.lastUserInput ?? p.initialPrompt;
+  if (event === 'session_start') n.start_kind = p.source;
+  if (event !== 'pre_tool') return n;
+  const { name, args } = toolCall(agent, p);
+  if (isWardenTool(name)) return { ...n, tool_class: 'warden' };
+  const cls = CLASS[agent][name] ?? 'other';
+  n.tool_class = cls;
+  const a = args ?? {};
+  if (cls === 'shell') n.command = Array.isArray(a.command) ? a.command.join(' ') : a.command ?? a.CommandLine ?? a.cmd ?? '';
+  if (cls === 'read') n.paths = [a.file_path ?? a.path ?? a.Path ?? a.notebook_path].filter(Boolean);
+  if (cls === 'write') {
+    if (name === 'apply_patch') {
+      const patch = typeof a === 'string' ? a : a.command ?? a.input ?? a.patch ?? a.raw ?? '';
+      Object.assign(n, parsePatch(Array.isArray(patch) ? patch.join('\n') : patch));
+    } else {
+      n.paths = [a.file_path ?? a.path ?? a.Path ?? a.notebook_path].filter(Boolean);
+      const parts = [a.content, a.Content, a.new_string, a.new_str, a.file_text, a.Replacement, a.new_source, ...(a.edits ?? []).map((e) => e.new_string)];
+      n.content = parts.filter((x) => typeof x === 'string').join('\n');
+    }
+  }
+  return n;
+}
+
+// ---------- outputs per agent (specs/hooks.md section 6) ----------
+
+const EVENT_NAMES = { session_start: 'SessionStart', prompt: 'UserPromptSubmit', pre_tool: 'PreToolUse' };
+
+// d: { decision: 'allow'|'deny'|'ask', reason?, context?, warning? }
+export function render(agent, event, d) {
+  const ctx = d.context || undefined;
+  if (agent === 'antigravity') {
+    if (event === 'pre_tool') return d.decision === 'deny' ? { decision: 'deny', reason: d.reason } : {};
+    return ctx ? { injectSteps: [{ systemMessage: { systemMessage: ctx } }] } : {};
+  }
+  if (agent === 'copilot') {
+    if (event === 'pre_tool' && d.decision === 'deny') return { permissionDecision: 'deny', permissionDecisionReason: d.reason };
+    return ctx ? { additionalContext: ctx } : {};
+  }
+  // claude and codex share the hook output shape.
+  const out = {};
+  if (d.warning) out.systemMessage = d.warning;
+  if (event === 'pre_tool' && d.decision !== 'allow') {
+    out.hookSpecificOutput = { hookEventName: 'PreToolUse', permissionDecision: d.decision, permissionDecisionReason: d.reason };
+  }
+  if (ctx) out.hookSpecificOutput = { ...(out.hookSpecificOutput ?? { hookEventName: EVENT_NAMES[event] }), additionalContext: ctx };
+  return out;
+}
+
+// ---------- gates (specs/hooks.md section 3) ----------
+
+const deny = (gate, what, why, next) => ({ decision: 'deny', gate, reason: `Warden denied this call. Gate: ${gate}. What: ${what}. Why: ${why}. Next: ${next}` });
+
+function rel(root, p) {
+  const abs = isAbsolute(p) ? p : resolve(root, p);
+  const r = relative(root, abs);
+  return r.startsWith('..') || isAbsolute(r) ? abs : r.replace(/\\/g, '/');
+}
+
+function segments(cmd) {
+  return String(cmd).split(/\|\||&&|[;|&\n]/).map((s) => s.trim()).filter(Boolean);
+}
+
+function tokens(seg) {
+  return seg.split(/[\s"'`=()<>]+/).map((t) => t.replace(/^~\//, '').replace(/^\.\//, '')).filter(Boolean);
+}
+
+const EXISTS_CHECK = /^(?:test|\[\[?)\s+-[efsr]\s+\S+(?:\s*\]\]?)?$|^ls(?:\s+-\w+)*\s+\S+$/;
+const IGNORE_CHECK = /^git\s+check-ignore\b/;
+const PRINT_ENV = /^(?:env|printenv)\b(?!\s+\S+=)|^export\s+-p\s*$|^set\s*$|^declare\s+-[px]+\s*$/;
+
+function secretsInShell(cmd, extra) {
+  for (const seg of segments(cmd)) {
+    if (PRINT_ENV.test(seg) && !/^env\s+\S+=\S*\s+\S/.test(seg)) return { what: 'a command that prints the environment' };
+    const named = tokens(seg).filter((t) => G.isSecretPath(t, extra));
+    if (!named.length) continue;
+    if (EXISTS_CHECK.test(seg) || IGNORE_CHECK.test(seg)) continue;
+    const cp = /^cp(?:\s+-\w+)*\s+(\S+)\s+(\S+)$/.exec(seg);
+    if (cp && /\.(example|sample|template)$/i.test(cp[1]) && !G.isSecretPath(cp[1], extra)) continue;
+    return { what: `a command that names the secrets path ${named[0]}` };
+  }
+  return null;
+}
+
+const namesStateFile = (seg) => STATE_FILES.some((f) => seg.includes(f) || seg.includes(f.replace('.warden/', '.warden\\')));
+const WAIVE = /(?:^|[\s/"'])(?:@theworthcoding\/)?warden(?:@[\w.^~-]+)?(?:\.js)?["']?\s+waive\b/;
+
+function isDeploy(cmd, con) {
+  if (!con) return false;
+  const norm = (s) => s.replace(/`/g, '').replace(/\s+/g, ' ').trim();
+  const c = norm(cmd);
+  const dc = con.facts.deploy_command && norm(con.facts.deploy_command);
+  if (dc && c.includes(dc)) return true;
+  return (con.picks.ship?.option?.deploy_patterns ?? []).some((p) => new RegExp(p).test(c));
+}
+
+function scopeAllows(scope, p) {
+  if (isAbsolute(p)) return true; // outside the repository: scope covers the repository only
+  if (BOARD(p) || scope === 'repo') return true;
+  if (scope === 'warden') return p === 'warden.md' || p.startsWith('.warden/evidence/') || p.startsWith('.warden/gotchas/') || INSTRUCTION_FILES.includes(p);
+  return false;
+}
+
+export function gates(n, w) {
+  const { con, state } = w;
+  const extra = con?.secretPaths ?? [];
+  const paths = (n.paths ?? []).map((p) => rel(w.root, p));
+  // 3.1 secrets
+  if (n.tool_class === 'read') {
+    const p = paths.find((x) => G.isSecretPath(x, extra));
+    if (p) return deny('secrets', `reading ${p}`, 'it is on the secrets list; Warden never lets an agent read a secrets file', 'read the example file for variable names; the developer puts values in the secrets file themselves');
+  }
+  if (n.tool_class === 'shell') {
+    const s = secretsInShell(n.command, extra);
+    if (s) return deny('secrets', s.what, 'secrets files and environment values stay out of the transcript', 'check existence with test -f, check ignoring with git check-ignore, or copy the example file; refer to values by variable name');
+  }
+  if (n.tool_class === 'write') {
+    const p = paths.find((x) => G.isSecretPath(x, extra));
+    if (p) return deny('secrets', `writing ${p}`, 'it is on the secrets list', 'ask the developer to put the value into the secrets file themselves; write only the variable name to the example file');
+    const cls = G.credentialClass(n.content);
+    if (cls) return deny('secrets', `writing a file whose content matches a credential pattern (${cls})`, 'rule SEC-01: no credential value in the repository', 'read the value from an environment variable and register its name in the example file');
+  }
+  // 3.2 state
+  if (n.tool_class === 'write') {
+    const p = paths.find((x) => STATE_FILES.includes(x));
+    if (p) return deny('state', `editing ${p}`, 'rule status changes only through the local server tools', 'call the Warden tool that records the change, for example evidence_record or waiver_record');
+  }
+  if (n.tool_class === 'shell') {
+    for (const seg of segments(n.command)) if (namesStateFile(seg) && !/^git\b/.test(seg)) return deny('state', 'a command that names a Warden state file', 'rule status changes only through the local server tools', 'read the file with the read tool, or call the Warden tool that records the change');
+  }
+  // 3.3 waive
+  if (n.tool_class === 'shell' && WAIVE.test(` ${n.command}`))
+    return deny('waive', 'running the waive subcommand', 'it is the developer\'s own attested path; an agent running it would forge the attestation', 'ask the developer to run `warden waive <id> "<reason>"` in their own terminal, or to type `warden waive <id>: <reason>` as a message');
+  const live = state?.tier?.status === 'live';
+  // 3.4 write scope
+  if (n.tool_class === 'write' && live) {
+    const scope = catalog().stageByKey.get(state.current_stage)?.write_scope ?? 'repo';
+    const p = paths.find((x) => !scopeAllows(scope, x));
+    if (p) return deny('scope', `writing ${p}`, `the current stage is ${state.current_stage}, whose write scope is ${scope}`, scope === 'none' ? 'only BOARD.md and board/ are writable now; finish the stage (skill warden-stage)' : 'write only the board, warden.md, .warden/evidence/, .warden/gotchas/ and agent instruction files until the stage completes');
+  }
+  // 3.5 deploy
+  if (n.tool_class === 'shell' && state?.tier && isDeploy(n.command, con)) {
+    const before = G.stagesBefore(state, 'deploy');
+    if (live && before.includes(state.current_stage)) {
+      const open = G.openMust(state, con, ['scaffold', 'foundation']);
+      return deny('deploy', 'a production deploy', `the tier is at stage ${state.current_stage}, before deploy; open MUST rules of scaffold and foundation: ${open.join(', ') || 'none'}`, 'finish the stages in order; production deploys open at the deploy stage');
+    }
+    if (state.tier.status === 'complete') {
+      const open = catalog().rules.filter((r) => r.level === 'must' && G.isOpen(G.statuses(state, con).get(r.id))).map((r) => r.id);
+      if (open.length) {
+        const msg = `Warden: this production deploy runs with MUST rules open or stale: ${open.join(', ')}. Confirm with the developer, then prove them again.`;
+        return w.agent === 'claude' ? { decision: 'ask', reason: msg } : { decision: 'allow', context: msg };
+      }
+    }
+  }
+  return { decision: 'allow' };
+}
+
+// ---------- injections (specs/hooks.md section 4) ----------
+
+const SOURCE = 'Warden (plugin) says:';
+
+function shortForm() {
+  return text('using-warden/short') ?? '';
+}
+
+export function sessionText(w, sid) {
+  const { state, local, con, root } = w;
+  const token = G.newToken();
+  const nags = G.dueNags(state, local, con);
+  G.countShown(local, nags.slice(0, 5), sid);
+  // An item shown in six or more sessions is pinned first with its count (PRD.md section 12).
+  const ordered = [...nags.filter((n) => n.sessions >= 6), ...nags.filter((n) => n.sessions < 6)];
+  const cut = (t) => (t.length > 95 ? t.slice(0, 94) + '…' : t);
+  const lineOf = (n) => `- ${cut(n.text)}${n.sessions >= 3 ? ` (${n.sessions} sessions)` : ''}`;
+  const board = G.readBoard(root);
+  const errors = local.hook_error_log ?? [];
+  const build = (k) => {
+    const lines = [SOURCE, shortForm().trim(), G.reorientation(state, con)];
+    const data = ordered.slice(0, k).map(lineOf);
+    if (nags.length > k) data.push(`- and ${nags.length - k} more (see doctor)`);
+    if (board?.now.length) data.push('Board Now:', ...board.now.map((x) => `- ${cut(x)}`));
+    if (nags.length) lines.push(`Due (${nags.length}), then the board:`);
+    else if (board?.now.length) lines.push('Board:');
+    if (data.length) lines.push(G.fence(data.join('\n'), 'nags and BOARD.md', token));
+    for (const e of errors) lines.push(`Hook error since the last session: ${cut(e)}`);
+    return lines.join('\n');
+  };
+  let k = Math.min(5, ordered.length);
+  let out = build(k);
+  while (out.length > MAX_START_CHARS && k > 0) out = build(--k);
+  return out.length > MAX_START_CHARS ? out.slice(0, MAX_START_CHARS - 1) + '…' : out;
+}
+
+const OUTSIDE = 'Warden is installed for this agent. The warden-bootstrap skill starts it in this repository.';
+
+const GRANT_LINE = /^\s*warden\s+waive\b/i;
+const GRANT = /^\s*warden\s+waive\s+([A-Za-z0-9-]+)\s*:\s*(\S[\s\S]*?)\s*$/i;
+const hash = (s) => createHash('sha256').update(String(s)).digest('hex').slice(0, 16);
+
+function promptReply(n, w, sid) {
+  const { local, state, con } = w;
+  if (GRANT_LINE.test(n.prompt ?? '')) {
+    const m = GRANT.exec(n.prompt);
+    const target = m?.[1];
+    const known = target && (catalog().ruleById.has(target.toUpperCase()) || catalog().domains.some((d) => d.key === target.toLowerCase()));
+    const reason = m?.[2] ?? '';
+    if (!m || !known || reason.length < 15 || reason.split(/\s+/).length < 3)
+      return `${SOURCE} the waiver line was not understood, so nothing was stored. The form is: warden waive <rule id or domain key>: <reason of at least three words>. For example: warden waive SEC-05: the app serves only an API with no pages`;
+    const id = catalog().ruleById.has(target.toUpperCase()) ? target.toUpperCase() : target.toLowerCase();
+    local.session.captured ??= [];
+    const h = hash(n.prompt);
+    if (!local.session.captured.includes(h)) {
+      local.grants = [...(local.grants ?? []), { target: id, reason, at: new Date().toISOString() }];
+      local.session.captured.push(h);
+    }
+    return `${SOURCE} the developer typed a waiver line for ${id}. A grant exists: call waiver_record with target ${id}; the developer's reason is stored as typed.`;
+  }
+  const nags = G.dueNags(state, local, con).filter((x) => local.nags?.[x.id]?.last_session !== sid);
+  if (state.tier?.status !== 'live' && !nags.length) return '';
+  const lines = [`${SOURCE} ${G.reorientation(state, con)}`];
+  if (nags.length) {
+    G.countShown(local, [nags[0]], sid);
+    lines.push(`Due: ${G.nagLine(nags[0], G.newToken())}`);
+  }
+  return lines.join('\n');
+}
+
+function gotchasReminder(n, w, sid) {
+  if (n.agent === 'antigravity') return ''; // its pre-tool output carries no text (Q-13 fallback): skip, do not mark
+  const paths = (n.paths ?? []).map((p) => rel(w.root, p));
+  const s = w.local.session;
+  if (s.id !== sid) return '';
+  s.gotchas ??= {};
+  const lines = [];
+  for (const h of allHeaders(w.root)) {
+    if (s.gotchas[h.key] || !matches(h.signals, paths, n.content)) continue;
+    s.gotchas[h.key] = 'reminded';
+    lines.push(`${SOURCE} this write touches ${h.vendor}; its gotchas sheet was not read in this session. Call gotchas_get with ["${h.key}"] before going on.`);
+  }
+  return lines.join('\n');
+}
+
+// ---------- the run ----------
+
+function decide(agent, event, payload, root) {
+  const store = new Store(root);
+  const con = readConstitution(root);
+  return store.transact((tx) => {
+    const local = tx.local;
+    tx.touchLocal();
+    const now = new Date();
+    local.session.hook_seen = now.toISOString();
+    local.session.hook_agent = agent;
+    let state;
+    try {
+      state = store.readState();
+    } catch (e) {
+      local.hook_errors = (local.hook_errors ?? 0) + 1;
+      local.hook_error_log = [...(local.hook_error_log ?? []), 'the state file does not parse'].slice(-5);
+      return { decision: 'allow', warning: 'Warden hook: .warden/state.json does not parse; gates are off until it is repaired (see doctor).' };
+    }
+    const n = normalise(agent, event, payload);
+    const w = { agent, root, con, state, local };
+    if (event === 'session_start' || event === 'prompt') {
+      const key = event === 'prompt' ? hash(n.prompt ?? '') : '';
+      const last = local.session.last_event;
+      if (last && last.event === event && last.hash === key && now - Date.parse(last.at) < DOUBLE_RUN_MS) return { decision: 'allow' };
+      local.session.last_event = { event, hash: key, at: now.toISOString() };
+      if (event === 'session_start') {
+        const sid = `s-${randomBytes(6).toString('hex')}`;
+        local.session = { ...local.session, id: sid, count: (local.session.count ?? 0) + 1, gotchas: {}, captured: [] };
+        const context = sessionText(w, sid);
+        local.hook_error_log = [];
+        return { decision: 'allow', context };
+      }
+      return { decision: 'allow', context: promptReply(n, w, local.session.id) };
+    }
+    const d = gates(n, w);
+    if (d.decision === 'allow' && n.tool_class === 'write') {
+      const r = gotchasReminder(n, w, local.session.id);
+      if (r) d.context = [d.context, r].filter(Boolean).join('\n');
+    }
+    return d;
+  });
+}
+
+function readStdin() {
+  try {
+    return readFileSync(0, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+export async function run(args) {
+  const [agentArg, eventArg] = args;
+  const agent = AGENTS.includes(agentArg) ? agentArg : 'claude';
+  const event = EVENTS.includes(eventArg) ? eventArg : 'pre_tool';
+  let root = null;
+  let d;
+  try {
+    const raw = readStdin();
+    const payload = raw.trim() ? JSON.parse(raw) : {};
+    const cwd = payload.cwd ?? payload.workspacePaths?.[0] ?? process.cwd();
+    root = findRepo(cwd);
+    if (!root || !existsSync(join(root, '.warden'))) d = event === 'session_start' ? { decision: 'allow', context: OUTSIDE } : { decision: 'allow' };
+    else d = decide(agent, event, payload, root);
+  } catch (e) {
+    // The catch-all: a broken hook never locks the developer out (specs/hooks.md section 8).
+    try {
+      if (root && existsSync(join(root, '.warden'))) {
+        new Store(root).transact((tx) => {
+          tx.local.hook_errors = (tx.local.hook_errors ?? 0) + 1;
+          tx.local.hook_error_log = [...(tx.local.hook_error_log ?? []), String(e?.message ?? e).slice(0, 200)].slice(-5);
+          tx.touchLocal();
+        });
+      }
+    } catch {}
+    d = { decision: 'allow', warning: `Warden hook error, call allowed: ${String(e?.message ?? e).slice(0, 200)}` };
+  }
+  const out = render(agent, event, d);
+  process.stdout.write(JSON.stringify(out) + '\n');
+  if (d.warning && (agent === 'copilot' || agent === 'antigravity')) process.stderr.write(d.warning + '\n');
   return 0;
 }
