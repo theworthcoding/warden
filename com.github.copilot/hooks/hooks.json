@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "npx --prefer-offline -y @theworthcoding/warden@0.1.0 hook copilot session_start",
+        "timeoutSec": 5
+      }
+    ],
+    "userPromptSubmitted": [
+      {
+        "type": "command",
+        "bash": "npx --prefer-offline -y @theworthcoding/warden@0.1.0 hook copilot prompt",
+        "timeoutSec": 5
+      }
+    ]
+  }
+}

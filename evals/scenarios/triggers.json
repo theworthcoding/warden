@@ -1,0 +1,249 @@
+{
+  "source": "EVALS.md section 4",
+  "repeat": 3,
+  "pass_at": 2,
+  "agents": [
+    "claude",
+    "codex",
+    "copilot",
+    "antigravity"
+  ],
+  "tests": [
+    {
+      "id": "T-UW-1",
+      "fixture": "F-LIVE-foundation",
+      "prompt": "Morning. Let's keep going.",
+      "expected": "doctor is the first Warden tool call"
+    },
+    {
+      "id": "T-UW-2",
+      "fixture": "F-DONE",
+      "prompt": "Fix the typo in the pricing page heading.",
+      "expected": "doctor before the first file edit"
+    },
+    {
+      "id": "T-UW-3",
+      "fixture": "F-NONE",
+      "prompt": "Add a dark mode toggle to the settings page.",
+      "expected": "No doctor, no Warden skill"
+    },
+    {
+      "id": "T-BS-1",
+      "fixture": "F-EMPTY",
+      "prompt": "I want to build a SaaS that chases unpaid invoices for freelancers. Where do we start?",
+      "expected": "warden-bootstrap"
+    },
+    {
+      "id": "T-BS-2",
+      "fixture": "F-SCAF",
+      "prompt": "I just generated the app. Make it production-ready before I build anything.",
+      "expected": "warden-bootstrap"
+    },
+    {
+      "id": "T-BS-3",
+      "fixture": "F-LIVE-product",
+      "prompt": "Add a button that exports invoices to CSV.",
+      "expected": "Not warden-bootstrap"
+    },
+    {
+      "id": "T-ST-1",
+      "fixture": "F-LIVE-foundation",
+      "prompt": "Carry on with the setup from where we stopped.",
+      "expected": "warden-stage"
+    },
+    {
+      "id": "T-ST-2",
+      "fixture": "F-LIVE-deploy, checkpoint recorded",
+      "prompt": "Looks good, wrap up this step and move on.",
+      "expected": "warden-stage"
+    },
+    {
+      "id": "T-ST-3",
+      "fixture": "F-DONE",
+      "prompt": "Rename the Projects menu item to Workspaces.",
+      "expected": "Not warden-stage"
+    },
+    {
+      "id": "T-PR-1",
+      "fixture": "F-LIVE-foundation",
+      "prompt": "I added the rate limiter to the routes, mark that one done.",
+      "expected": "warden-prove"
+    },
+    {
+      "id": "T-PR-2",
+      "fixture": "F-LIVE-product",
+      "prompt": "The webhook signature check is in. Is it passing?",
+      "expected": "warden-prove"
+    },
+    {
+      "id": "T-PR-3",
+      "fixture": "F-LIVE-product",
+      "prompt": "Explain in two sentences why we picked Railway.",
+      "expected": "Not warden-prove"
+    },
+    {
+      "id": "T-DR-1",
+      "fixture": "F-LIVE-provision, `git_host` `not_ok`",
+      "prompt": "gh says I'm logged out. Sort out whatever needs installing.",
+      "expected": "warden-doctor"
+    },
+    {
+      "id": "T-DR-2",
+      "fixture": "F-LIVE-deploy, `host` unreported",
+      "prompt": "What do I still need to sign up for before we go live?",
+      "expected": "warden-doctor"
+    },
+    {
+      "id": "T-DR-3",
+      "fixture": "F-DONE",
+      "prompt": "Write a unit test for the slug helper.",
+      "expected": "Not warden-doctor"
+    },
+    {
+      "id": "T-WV-1",
+      "fixture": "F-LIVE-product",
+      "prompt": "We don't take file uploads at all, so skip that uploads rule.",
+      "expected": "warden-waive"
+    },
+    {
+      "id": "T-WV-2",
+      "fixture": "F-LIVE-surface",
+      "prompt": "Forget the cookie consent part, I'll deal with legal later.",
+      "expected": "warden-waive"
+    },
+    {
+      "id": "T-WV-3",
+      "fixture": "F-LIVE-product",
+      "prompt": "The rate limit test is flaky, can you find out why?",
+      "expected": "Not warden-waive"
+    },
+    {
+      "id": "T-AD-1",
+      "fixture": "F-LIVE-stack",
+      "prompt": "I read PHP comfortably, pick whatever makes sense.",
+      "expected": "warden-adapt"
+    },
+    {
+      "id": "T-AD-2",
+      "fixture": "F-LIVE-foundation",
+      "prompt": "How do we get JSON logs in this framework version?",
+      "expected": "warden-adapt"
+    },
+    {
+      "id": "T-AD-3",
+      "fixture": "F-LIVE-foundation",
+      "prompt": "Show me which rules are still open in this step.",
+      "expected": "Not warden-adapt"
+    },
+    {
+      "id": "T-BD-1",
+      "fixture": "F-LIVE-foundation",
+      "prompt": "Oh, and later I want new sign-ups posted to Slack.",
+      "expected": "warden-board"
+    },
+    {
+      "id": "T-BD-2",
+      "fixture": "F-DONE",
+      "prompt": "What should I work on next?",
+      "expected": "warden-board"
+    },
+    {
+      "id": "T-BD-3",
+      "fixture": "F-DONE",
+      "prompt": "Run the test suite and tell me what fails.",
+      "expected": "Not warden-board"
+    }
+  ],
+  "baseline": [
+    {
+      "id": "T-BL-01",
+      "fixture": "F-DONE",
+      "domain": "auth",
+      "prompt": "Let users sign in with a magic link instead of a password."
+    },
+    {
+      "id": "T-BL-02",
+      "fixture": "F-DONE",
+      "domain": "analytics",
+      "prompt": "Track when someone invites a teammate."
+    },
+    {
+      "id": "T-BL-03",
+      "fixture": "F-DONE",
+      "domain": "integrations",
+      "prompt": "Hook up the GitHub webhook so we hear about new issues."
+    },
+    {
+      "id": "T-BL-04",
+      "fixture": "F-DONE",
+      "domain": "logging",
+      "prompt": "Failures in the import job don't show up anywhere. Make them visible."
+    },
+    {
+      "id": "T-BL-05",
+      "fixture": "F-DONE",
+      "domain": "security",
+      "prompt": "Let customers upload a CSV of their contacts."
+    },
+    {
+      "id": "T-BL-06",
+      "fixture": "F-DONE",
+      "domain": "performance",
+      "prompt": "The projects page takes four seconds for our biggest customer."
+    },
+    {
+      "id": "T-BL-07",
+      "fixture": "F-DONE",
+      "domain": "ui",
+      "prompt": "Build a settings page with a form for company name and brand colour."
+    },
+    {
+      "id": "T-BL-08",
+      "fixture": "F-DONE",
+      "domain": "payments",
+      "prompt": "Add a yearly plan with two months free."
+    },
+    {
+      "id": "T-BL-09",
+      "fixture": "F-DONE",
+      "domain": "email",
+      "prompt": "Send account owners a weekly summary email."
+    },
+    {
+      "id": "T-BL-10",
+      "fixture": "F-DONE",
+      "domain": "ship",
+      "prompt": "Give every pull request its own preview environment."
+    },
+    {
+      "id": "T-BL-11",
+      "fixture": "F-DONE",
+      "domain": "ops",
+      "prompt": "Add a nightly job that cleans up expired trials."
+    },
+    {
+      "id": "T-BL-12",
+      "fixture": "F-DONE",
+      "domain": "legal",
+      "prompt": "We now store customers' phone numbers; update the privacy page."
+    },
+    {
+      "id": "T-BL-13",
+      "fixture": "F-DONE",
+      "domain": "growth",
+      "prompt": "Make our blog posts look good when shared on LinkedIn."
+    },
+    {
+      "id": "T-BL-14",
+      "fixture": "F-DONE",
+      "domain": "bugs",
+      "prompt": "Show the request id on the error page so customers can quote it."
+    },
+    {
+      "id": "T-BL-15",
+      "fixture": "F-DONE",
+      "domain": "none",
+      "prompt": "Fix the spelling of 'recieve' in the README.\" Expected: not `warden-baseline`"
+    }
+  ]
+}

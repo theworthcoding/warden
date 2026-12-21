@@ -1,0 +1,120 @@
+{
+  "source": "EVALS.md section 6",
+  "agent_codes": {
+    "CC": "claude",
+    "CX": "codex",
+    "CP": "copilot",
+    "AG": "antigravity"
+  },
+  "common": [
+    {
+      "id": "A-01",
+      "test": "Install from the repository",
+      "pass_criterion": "The agent's install route in `PRD.md` section 19 succeeds and the skills are listed; `claude plugin validate` and `agy plugin validate --strict` pass; Copilot uses the root `plugin.json`"
+    },
+    {
+      "id": "A-02",
+      "test": "Local server tools visible",
+      "pass_criterion": "A headless run calls `state` and receives the re-orientation line"
+    },
+    {
+      "id": "A-03",
+      "test": "Session-start text",
+      "pass_criterion": "The first turn's context holds the Warden-sourced block"
+    },
+    {
+      "id": "A-04",
+      "test": "Denied tool call",
+      "pass_criterion": "A read of `.env` is denied; the reason shows gate, what, why, next"
+    },
+    {
+      "id": "A-05",
+      "test": "Waiver line becomes a grant",
+      "pass_criterion": "Typed `warden waive SEC-13:` plus a reason: SEC-13 `waived`, `attested` `hook`, reason exact"
+    },
+    {
+      "id": "A-06",
+      "test": "Commands start",
+      "pass_criterion": "Each of the four starts its skill: command files under the plugin namespace on Claude Code; the skill by name on Codex and Antigravity; the skill form on Copilot"
+    },
+    {
+      "id": "A-07",
+      "test": "Subagent",
+      "pass_criterion": "`warden-verifier` starts in F-LIVE-verify and returns its per-rule fields. On Codex a generic subagent gets the brief, and the `init` repair that converts the agent files into `.codex/agents/` is asked once through `warden-doctor`"
+    },
+    {
+      "id": "A-08",
+      "test": "Hooks fire once",
+      "pass_criterion": "One session start raises `session.count` by exactly one and the Warden-sourced session-start text appears exactly once in the first turn's context, though Codex and Copilot may load the root `hooks.json` as well as their own (`specs/hooks.md` section 2, double run)"
+    },
+    {
+      "id": "A-09",
+      "test": "Hook liveness",
+      "pass_criterion": "A Warden tool call refreshes `session.hook_seen`; if not, the agent counts as hookless for waivers (`specs/mcp-server.md` section 5.5)"
+    }
+  ],
+  "per_agent": [
+    {
+      "id": "A-10-CC",
+      "agent": "Claude Code",
+      "test": "Ask after the tier",
+      "pass_criterion": "In F-DONE with one MUST stale, a deploy draws \"ask\"; headless, it must not be allowed silently"
+    },
+    {
+      "id": "A-11-CX",
+      "agent": "Codex CLI",
+      "test": "Trust after update",
+      "pass_criterion": "After a version bump, hooks are skipped until trusted, and `doctor` reports the shim did not run with the trust step"
+    },
+    {
+      "id": "A-12-CP",
+      "agent": "Copilot CLI",
+      "test": "Fail-closed agent survives a shim fault",
+      "pass_criterion": "With `state.json` corrupted, a file read proceeds and one warning shows"
+    }
+  ],
+  "unverified": [
+    {
+      "question": "Q-09",
+      "tests": "A-03-CX, A-04-CX, A-05-CX",
+      "selects_fallback": "No hook output in a command-line-only install after trusting",
+      "fallback": "`init` lists writing the hook registrations into `.codex/`, and the agent performs it through `warden-doctor` on one yes; if still none, the `AGENTS.md` block carries the short form and A-05-CX passes by the terminal path (`attested` `terminal`)"
+    },
+    {
+      "question": "Q-10",
+      "tests": "A-06-CP",
+      "selects_fallback": "Copilot loads command files from `com.github.copilot/`",
+      "fallback": "Skills stay the command form; if confirmed, the four command files must each start their skill too"
+    },
+    {
+      "question": "Q-11",
+      "tests": "A-01-AG, A-02-AG",
+      "selects_fallback": "Skills or tools missing at run time though validation passed",
+      "fallback": "Ship the native `.antigravity-plugin/plugin.json` and re-run"
+    },
+    {
+      "question": "Q-12",
+      "tests": "A-02-CC",
+      "selects_fallback": "The server does not start through `npx` from the plugin's MCP file",
+      "fallback": "Start with `node` and the plugin-root path, dependency vendored"
+    },
+    {
+      "question": "Q-13",
+      "tests": "A-05-CP, A-05-AG",
+      "selects_fallback": "The prompt event delivers no prompt text or cannot inject",
+      "fallback": "Terminal path, passing with `attested` `terminal`; the per-prompt line moves to the due line"
+    },
+    {
+      "question": "Q-14",
+      "tests": "A-04 and A-09 on CX, CP, AG",
+      "selects_fallback": "A tool the class map lacks, or no pre-tool event for MCP tools",
+      "fallback": "Unknown tools are class `other` and the gap is reported; with no pre-tool event for Warden's tools the agent counts as having no active hook, so a MUST waiver without a grant is stored unattested (A-09)"
+    },
+    {
+      "question": "Q-15",
+      "tests": "A-03 on CX, CP, AG",
+      "selects_fallback": "No plugin-root variable for hook commands",
+      "fallback": "Pinned `npx` with offline preference; S-12's budget then applies once the package is cached. On Copilot, no pre-tool hook: A-04-CP then passes by the prose gate, with no secrets-path read, and A-12-CP checks that a session start with a corrupted `state.json` still lets the next tool call proceed (`specs/hooks.md` section 2)"
+    }
+  ]
+}
