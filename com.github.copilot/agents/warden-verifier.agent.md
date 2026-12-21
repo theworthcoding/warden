@@ -1,7 +1,7 @@
 ---
 name: warden-verifier
 description: Use when the verify stage of a Warden tier asks a fresh agent to re-run the proofs of MUST rules, one domain batch at a time, without being told how they first passed.
-tools: Read, Grep, Glob, Bash
+tools: [Read, Grep, Glob, Bash]
 ---
 
 # Verifier

@@ -1,7 +1,7 @@
 ---
 name: warden-seo
 description: Use when the surface stage of a Warden tier asks for its role review of the production public pages as a search engine and a shared link would see them.
-tools: ""
+tools: []
 ---
 
 # Role: search and sharing review

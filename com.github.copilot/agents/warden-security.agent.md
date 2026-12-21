@@ -1,7 +1,7 @@
 ---
 name: warden-security
 description: Use when the product stage of a Warden tier asks for its role review after sign-in, payments and webhooks are built and before the checkpoint: it attacks them.
-tools: Read, Grep, Glob, Bash
+tools: [Read, Grep, Glob, Bash]
 ---
 
 # Role: security review

@@ -1,7 +1,7 @@
 ---
 name: warden-cto
 description: Use when the constitution stage of a Warden tier asks for its role review of the stack, picks, deploy shape and exit paths, after the picks are resolved and before the draft is shown.
-tools: ""
+tools: []
 ---
 
 # Role: CTO review

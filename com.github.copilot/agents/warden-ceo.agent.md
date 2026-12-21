@@ -1,7 +1,7 @@
 ---
 name: warden-ceo
 description: Use when the interview stage of a Warden tier asks for its role review of the seven answers, before the product brief is stored: it judges scope and who pays.
-tools: ""
+tools: []
 ---
 
 # Role: CEO review

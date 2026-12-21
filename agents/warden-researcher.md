@@ -1,8 +1,7 @@
 ---
 name: warden-researcher
 description: Use when a Warden stage needs a current vendor price or limit before a money question, or when a rule needs the mechanism of the installed framework version: it reads pages and returns quoted findings with sources.
-tools: WebSearch, WebFetch
-model: haiku
+tools: [WebSearch, WebFetch]
 ---
 
 # Researcher

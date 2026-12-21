@@ -1,7 +1,7 @@
 ---
 name: warden-support
 description: Use when the operate stage of a Warden tier asks for its role review after the runbook and the debug drill: can a customer reach the developer, and can the developer find what happened.
-tools: ""
+tools: []
 ---
 
 # Role: customer care review

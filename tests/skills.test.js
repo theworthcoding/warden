@@ -208,7 +208,7 @@ test('verifier brief: result fields present; carries no checkpoint, evidence or 
 test('researcher brief: finding fields and the unknown path; fast model', () => {
   const t = read('catalog/texts/briefs/warden-researcher.md');
   for (const f of ['answer', 'findings', 'finding.source', 'finding.page_date', 'finding.read_on', 'finding.quote', 'finding.status']) assert.ok(t.includes(`| ${f} |`), f);
-  assert.equal(frontmatter(read('agents/warden-researcher.md')).fields.model, 'haiku');
+  assert.equal(frontmatter(read('agents/warden-researcher.md')).fields.model, undefined); // Antigravity rejects the tier name haiku, so the agent inherits the session model
 });
 
 test('four commands, each starts its skill and nothing more; waive says its arguments never count as a waiver line', () => {
