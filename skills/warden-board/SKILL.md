@@ -12,9 +12,9 @@ A small project board in markdown, holding the developer's product work. One fil
 - `BOARD.md` at the repository root: four lists under four fixed headings: Now, Next, Later, Done.
 - `board/`: one file per item that needs it, named by item id, holding goal, "done when" checks and notes.
 
-Both are committed. The local server reads `BOARD.md` to count items and never writes it.
+Both are committed. The local server reads `BOARD.md` to count items (`doctor` and the session-start text show the counts and the Now lines) and never writes it.
 
-An item line is a table row with: id (`B-` and a number, never reused), type (`feature`, `bug` or `chore`), title (at most 80 characters, starting with a verb), optional source (the developer, a role agent's key or a rule id), optional detail path, and in Done a check (the command or test that showed it done, and the date).
+An item is one list line under its heading, starting `- ` and containing its id, for example `- B-3 | feature | Add CSV export | developer`. The server counts only such lines (a `-` or `*` bullet with `B-<number>` under a Now, Next, Later or Done heading of level 1 to 3); a table row or a line without an id is not counted. The fields are: id (`B-` and a number, never reused), type (`feature`, `bug` or `chore`), title (at most 80 characters, starting with a verb), optional source (the developer, a role agent's key or a rule id), optional detail path, and in Done a check (the command or test that showed it done, and the date).
 
 | List | Holds | Limit |
 |---|---|---|

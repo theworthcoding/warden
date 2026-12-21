@@ -33,8 +33,8 @@ A router to 14 domain files in `domains/`. Load only the domain in use.
 ## Steps
 
 1. Match the work to a domain.
-2. Read that domain's file.
-3. Call `rule_list` for the domain.
+2. Read that domain's file from this skill's `domains/` folder. `procedure_get` serves the same text only for a key in the current stage's procedure list, so it does not work after the tier is complete.
+3. Call `rule_list` with `domain` set to the domain key (`auth`, `payments`, and so on).
 4. During the bootstrap, return to `warden-stage` with the order of work.
 5. After the bootstrap, fetch the gotchas sheets first: call `gotchas_get` with no input, take the domain's pick from the index and any vendor whose signals match the files about to change, name them, and fetch their sheets. Each "how to check" line is a check on the work, as in `warden-prove`. Then list the domain's rules that the planned work touches with their status, name any that are open, and continue with those rules in view. Name open MUST and SHOULD rules once per session.
 

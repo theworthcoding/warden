@@ -11,5 +11,12 @@
   "stage/operate": "texts/stages/operate.md",
   "stage/verify": "texts/stages/verify.md",
   "stage/handoff": "texts/stages/handoff.md",
-  "using-warden/short": "texts/using-warden/short.md"
+  "using-warden/short": "texts/using-warden/short.md",
+  "brief/warden-ceo": "texts/briefs/warden-ceo.md",
+  "brief/warden-cto": "texts/briefs/warden-cto.md",
+  "brief/warden-security": "texts/briefs/warden-security.md",
+  "brief/warden-seo": "texts/briefs/warden-seo.md",
+  "brief/warden-support": "texts/briefs/warden-support.md",
+  "brief/warden-researcher": "texts/briefs/warden-researcher.md",
+  "brief/warden-verifier": "texts/briefs/warden-verifier.md"
 }

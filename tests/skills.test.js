@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { block } from '../src/install.js';
+import { server, writeJson } from './helpers.js';
 
 const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
@@ -73,9 +75,9 @@ test('the using-warden short form: six rules, doctor first', () => {
 
 test('AGENTS.md block is marked, starts with the doctor-first rule and stays under 150 words', () => {
   const t = read('skills/using-warden/agents-block.md');
-  assert.match(t, /^<!-- warden:begin -->/);
+  assert.match(t, /^<!-- warden:start -->/);
   assert.match(t.trim(), /<!-- warden:end -->$/);
-  assert.match(t, /Call `doctor` first/);
+  assert.match(t, /Call Warden's `doctor` tool first/);
   assert.ok(words(t) < 150);
 });
 
@@ -217,4 +219,34 @@ test('four commands, each starts its skill and nothing more; waive says its argu
     assert.ok(body.includes(`Use the \`${c}\` skill now.`), c);
   }
   assert.match(read('commands/warden-waive.md'), /never count as the developer's waiver line/);
+});
+
+// ---- lane D sync: the shipped text matches the engine ----
+
+test('agents-block.md is exactly the block `install` writes into AGENTS.md', () => {
+  assert.equal(read('skills/using-warden/agents-block.md').trim(), block().trim());
+});
+
+test('every agent brief is registered in texts.json and resolves through procedure_get, bare or with the brief/ prefix', async () => {
+  const texts = json('catalog/texts.json');
+  const s = server();
+  for (const a of AGENTS) {
+    assert.equal(texts[`brief/${a}`], `texts/briefs/${a}.md`, `${a} registered`);
+    for (const key of [a, `brief/${a}`]) {
+      const r = await s.call('procedure_get', { key });
+      assert.ok(!r.isError, `${key}: ${r.text}`);
+      assert.ok(r.text.includes(read(`catalog/texts/briefs/${a}.md`).trim()), `${key} serves the brief`);
+    }
+  }
+});
+
+test('every stage procedure key resolves through procedure_get while its stage is current', async () => {
+  const s = server();
+  for (const stage of json('catalog/stages.json')) {
+    writeJson(s.dir, 'state.json', { seq: 1, tier: { key: 'bootstrap', status: 'live', pace: 'step' }, current_stage: stage.key, stages: {}, rules: {}, owed: [], could_shown: [], catalog_version: '1.0.0' });
+    for (const p of stage.procedures) {
+      const r = await s.call('procedure_get', { key: p.key });
+      assert.ok(!r.isError, `${stage.key}/${p.key}: ${r.text}`);
+    }
+  }
 });

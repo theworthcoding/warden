@@ -5,9 +5,9 @@
 | Ask the developer | AskUserQuestion | Documented |
 | Start a subagent | Agent (older name Task) | Documented |
 | Read a file | Read; Grep given an explicit path | Documented |
-| Write a file | Edit, Write, NotebookEdit | Documented |
+| Write a file | Edit, MultiEdit, Write, NotebookEdit | Documented |
 | Run a command | Bash | Documented |
-| Call a Warden tool | The tool name behind the plugin and server prefix, for example a name that contains `warden` and ends in `doctor` | Prefix form UNVERIFIED (Q-14). Read the exact names from the tool list |
+| Call a Warden tool | A name that contains `warden` and ends in the tool's name, for example one ending in `doctor` | The hook recognises it by that form. Read the exact names from the tool list |
 | Search by name | Glob returns names, not contents | Documented |
 
 Instruction file: Claude Code reads `CLAUDE.md`, not `AGENTS.md`. The session-start hook carries the short form, so Warden writes nothing into `CLAUDE.md`.

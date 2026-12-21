@@ -18,10 +18,10 @@ Do not run a scaffold command, an install, a file write or an account request he
    - The tier is complete: show the owed list and the board's Next list, then stop.
 2. Judge whether the repository is new: empty, or a framework scaffold with no product feature. Read only the top-level file list and manifests, never source contents.
    - It holds product code: say that this version covers new apps and that the audit entry point is on the roadmap. Ask whether to run the bootstrap anyway, treating the existing code as the scaffold, with a real decline option. Recommend against it when there is production traffic.
-3. If `doctor` has findings for the three core capabilities (git, Node 20, the git host tool signed in), use `warden-doctor` first.
+3. `tier_start` refuses unless `git`, `node` and `git_host` are reported `ok` (and, like every tool but `doctor` and `init`, outside a git work tree). If `doctor` has findings for them, or they were never reported, use `warden-doctor` first.
 4. Recommend the tier in one or two sentences: twelve stages, seven stops that need the developer, accounts to create at the `provision` stage, and a running app on the internet at stage 7.
 5. Ask for the pace through the question interface. Recommended: autonomous, which stops only at the seven developer stops and at blockers. The other option is step, which stops after every stage. An optional pace word from the command preselects an option; the developer still confirms.
-6. Call `tier_start` with the pace and the developer's confirmation.
+6. Call `tier_start` with `tier` `bootstrap`, the `pace` (`autonomous` or `step`) and `confirmed` true, only after the developer confirmed both. It refuses without `confirmed`, and when a tier is already live or complete.
 7. Use `warden-stage`.
 
 If the developer asks something else while the pace question is open, answer it, then ask the pace again.

@@ -16,7 +16,7 @@ How Warden works on any stack without per-stack code: recognise the stack, and t
 
 ## Job 1: detect the stack
 
-1. Read manifests and lock files and match them against the stack signals the catalog holds.
+1. Read manifests and lock files and match them against the frameworks you know. No tool serves the catalog's signal list, so do not claim a catalog match.
 2. One clear match: propose it. Several or none: name what was found and ask.
 3. Empty repository: ask which language the developer reads comfortably and propose that language's mainstream full-stack framework. With no preference, propose Next.js with TypeScript.
 4. Check that the stack's tools are installed through `warden-doctor`.
