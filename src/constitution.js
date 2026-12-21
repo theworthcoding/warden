@@ -206,10 +206,12 @@ export function constitutionGaps(con) {
 
 const esc = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
+export const waiverRow = (w) => `| ${[w.rule, w.level, w.reason, w.date, w.attested, w.revisit ?? ''].map(esc).join(' | ')} |`;
+
 // Append one row to the Waivers table, creating the section when it is absent. Returns the row.
 export function appendWaiverRow(root, w) {
   const path = join(root, 'warden.md');
-  const row = `| ${[w.rule, w.level, w.reason, w.date, w.attested, w.revisit ?? ''].map(esc).join(' | ')} |`;
+  const row = waiverRow(w);
   let md = existsSync(path) ? readFileSync(path, 'utf8') : '';
   const lines = md.split('\n');
   const start = lines.findIndex((l) => /^##\s+waivers\s*$/i.test(l));

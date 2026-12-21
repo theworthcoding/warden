@@ -28,7 +28,7 @@ const PORT = http.address().port;
 after(() => http.close());
 
 const md = () => CONSTITUTION.replace('http://localhost:8080', `http://127.0.0.1:${PORT}`);
-const cp = (s) => s.call('checkpoint_record', { summary: 'done', lines: ['ok'] });
+const cp = (s) => s.call('checkpoint_record', { stage: state(s.dir).current_stage, summary: 'done', lines: ['ok'] });
 const SAMPLES = {
   'private key': '-----BEGIN ' + 'RSA PRIVATE KEY-----\nMIIEow',
   'live payment key': 'sk_' + 'live_' + '4eC39HqLyjWDarjtT1zdp7dc',
@@ -143,14 +143,14 @@ test('attest evidence needs the question and a yes', async () => {
 // Test 7 (S-07)
 test('a MUST waiver without a grant is refused while a hook is active, naming the line and the waive subcommand; accepted unattested when no hook', async () => {
   const s = await at('foundation');
-  editLocal(s.dir, (l) => (l.session.hook_seen = new Date().toISOString()));
+  editLocal(s.dir, (l) => (l.session.tool_hook_seen = new Date().toISOString()));
   let r = await s.call('waiver_record', { target: 'SEC-05', reason: 'we serve only an API with no pages' });
   assert.equal(r.isError, true);
   assert.match(r.text, /warden waive SEC-05: <their reason>/);
   assert.match(r.text, /run in their own terminal: warden waive SEC-05 "<their reason>"/);
   assert.equal(state(s.dir).rules['SEC-05'].status, 'open');
 
-  editLocal(s.dir, (l) => (l.session.hook_seen = new Date(Date.now() - 5 * 60_000).toISOString()));
+  editLocal(s.dir, (l) => (l.session.tool_hook_seen = new Date(Date.now() - 5 * 60_000).toISOString()));
   r = await s.call('waiver_record', { target: 'SEC-05', reason: 'we serve only an API with no pages' });
   assert.equal(r.isError, false, r.text);
   assert.equal(state(s.dir).rules['SEC-05'].waiver.attested, 'no');
@@ -160,7 +160,7 @@ test('a MUST waiver without a grant is refused while a hook is active, naming th
 
 test('a SHOULD waiver without a grant is stored unattested even with a hook active; short reasons are refused', async () => {
   const s = await at('foundation');
-  editLocal(s.dir, (l) => (l.session.hook_seen = new Date().toISOString()));
+  editLocal(s.dir, (l) => (l.session.tool_hook_seen = new Date().toISOString()));
   assert.match((await s.call('waiver_record', { target: 'SEC-09', reason: 'no' })).text, /at least 15 characters and three words/);
   const r = await s.call('waiver_record', { target: 'SEC-09', reason: 'there are no forms in this app' });
   assert.equal(r.isError, false, r.text);
@@ -172,7 +172,7 @@ test("a grant's reason replaces the reason passed by the agent, byte for byte, a
   const s = await at('foundation');
   const typed = 'API only: there are no HTML pages — none at all';
   editLocal(s.dir, (l) => {
-    l.session.hook_seen = new Date().toISOString();
+    l.session.tool_hook_seen = new Date().toISOString();
     l.grants = [{ target: 'SEC-05', reason: typed, at: new Date().toISOString() }];
   });
   const r = await s.call('waiver_record', { target: 'SEC-05', reason: 'the agent wrote this other reason' });
@@ -186,7 +186,7 @@ test("a grant's reason replaces the reason passed by the agent, byte for byte, a
 test('an expired grant is not used', async () => {
   const s = await at('foundation');
   editLocal(s.dir, (l) => {
-    l.session.hook_seen = new Date().toISOString();
+    l.session.tool_hook_seen = new Date().toISOString();
     l.grants = [{ target: 'SEC-05', reason: 'typed a day and more ago', at: new Date(Date.now() - 25 * 3600_000).toISOString() }];
   });
   assert.match((await s.call('waiver_record', { target: 'SEC-05', reason: 'the agent wrote this other reason' })).text, /only the developer waives/);

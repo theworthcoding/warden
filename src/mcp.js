@@ -7,6 +7,7 @@ import { packageVersion } from './catalog.js';
 const SUPPORTED = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
 export async function handle(ctx, msg) {
+  if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid request' } };
   const { id, method, params } = msg;
   const ok = (result) => ({ jsonrpc: '2.0', id, result });
   const fail = (code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
@@ -53,7 +54,7 @@ export async function run() {
       try {
         write(await handle(ctx, msg));
       } catch (e) {
-        write({ jsonrpc: '2.0', id: msg.id ?? null, error: { code: -32603, message: `Internal error: ${e.message}` } });
+        write({ jsonrpc: '2.0', id: msg?.id ?? null, error: { code: -32603, message: `Internal error: ${e.message}` } });
       }
     });
   });
