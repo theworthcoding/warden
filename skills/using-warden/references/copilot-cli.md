@@ -2,14 +2,14 @@
 
 | Action | Tool | Status |
 |---|---|---|
-| Ask the developer | Not documented | UNVERIFIED (Q-14). Use the plain-text protocol below |
+| Ask the developer | Warden `ask` tool (MCP form) | The picker appears if the agent supports MCP forms. Use the plain-text protocol only when `ask` says the agent cannot show a picker |
 | Start a subagent | `task` | UNVERIFIED (Q-14). Fallback: a "self" pass |
 | Read a file | `view` | Hook reference, read 2026-12-22 |
 | Write a file | `create`, `edit`, `str_replace_editor` or `apply_patch` | Hook reference; argument names UNVERIFIED |
 | Run a command | `bash` or `powershell` | Hook reference, read 2026-12-22 |
 | Call a Warden tool | `<server>-<tool>` | From a user-filed issue, UNSURE. A name that contains `warden` and ends in a Warden tool name |
 
-**Plain-text protocol.** End the reply with one question and numbered options, the recommended one first and a decline option last. Act only on the developer's answer.
+**Plain-text protocol.** End the reply with one question and numbered options, with the recommended option first. Give the developer a way to type their own answer or decline. Act only on the developer's answer.
 
 Instruction file: Copilot reads `AGENTS.md`. The block and the session-start hook both carry the short form; the later hook text wins.
 

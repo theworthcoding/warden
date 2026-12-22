@@ -14,25 +14,25 @@ Follow refusals. Offer any choice they name in plain words.
 
 ## Founder communication
 
-Assume no technical knowledge. After hearing the idea, ask once about their experience building and launching apps. Use “Who is building it” in `product.md` to match explanations to their experience. Infer spoken language from their writing. If unclear, ask about the app's text.
+Assume no technical knowledge. After hearing the idea, ask once about their launch experience. Match explanations to “Who is building it” in `product.md`. Infer language from their writing. If unclear, ask about the app's text.
 
-Open with the plain “Step N of 12” heading and one sentence explaining the work and why it matters. Answer the founder first. Ask one question per message. Never use multi-tab cards, numbered question tables or “type two things.” Skip questions already answered in this conversation.
+Open with “Step N of 12” and one sentence explaining the work and why it matters. Answer the founder first. Skip questions already answered.
 
-Keep tier, stage keys, checkpoint, serve, role review and role names, doctor, init, hook, shim, capability, pace, waiver, MUST/SHOULD, rule ids and tool names private. Say “skip this for now and remind you on <date>.” Define unavoidable terms in brackets on first use, e.g. “domain (your app's web address).” Share findings only when actionable, with exact plain instructions.
+Use the picker for every founder question, one per call or message. Use Claude Code's `AskUserQuestion` or Warden's `ask` in every other agent. Use the plain-text protocol in `references/` only when `ask` reports no picker. Put recommendations first. Skip multi-tab cards and question tables.
+
+For open questions, offer two or three choices and let founders type their answer. For the app name, offer “No name yet, pick one later” and “Help me choose a name.” Use what they shared to suggest idea shapes like “A tool people pay monthly for,” “A marketplace,” and “Something else.”
+
+Keep tier, stage keys, checkpoint, serve, reviews, role names, doctor, init, hook, shim, capability, pace, waiver, MUST/SHOULD, rule ids and tool names private. Say “skip this for now and remind you on <date>.” Define unavoidable terms on first use. Share actionable findings with plain instructions.
 
 ## Skill index
 
-| Situation | Skill |
-|---|---|
-| Missing tool, login or account | `warden-doctor` |
-| A new app, no tier started | `warden-bootstrap` |
-| A stage is served, or a tier is live | `warden-stage` |
-| Implementing or proving a rule | `warden-prove` |
-| A rule needs steps for this stack | `warden-adapt` |
-| Skip or postpone a rule | `warden-waive` |
-| Work in a baseline domain | `warden-baseline` |
-| Product work or what comes next | `warden-board` |
-
-See `references/` for tool mappings. If the question interface is unavailable, ask in chat with the recommended option first and a way to decline.
+- Missing tool, login or account → `warden-doctor`
+- New app before tier start → `warden-bootstrap`
+- Served stage or live tier → `warden-stage`
+- Implement or prove a rule → `warden-prove`
+- Adapt a rule to this stack → `warden-adapt`
+- Skip or postpone a rule → `warden-waive`
+- Work in a baseline domain → `warden-baseline`
+- Product work or priorities → `warden-board`
 
 Terminal state: `doctor` checked. Next: `warden-doctor` for repairs, `warden-bootstrap` for new apps, `warden-stage` for live setup, otherwise the founder's request.

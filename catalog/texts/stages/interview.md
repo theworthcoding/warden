@@ -4,7 +4,7 @@ Let’s pin down who your app is for and what it needs to do first so we can bui
 
 ## Part 1: Your idea
 
-Ask one question per message in free text. Never use a multi-tab card. Skip anything the founder already answered, including in the start conversation. When resuming, read `product.md` first and continue from what’s already confirmed.
+Ask one question per message using the picker in `using-warden`. Give open questions two or three helpful choices and let the founder type their own answer. Skip anything the founder already answered, including in the start conversation. When resuming, read `product.md` first and continue from what’s already confirmed.
 
 1. What is your app called? A working name or “no name yet” is fine.
 2. What will it do, and who is it for? A sentence or two is enough.

@@ -16,7 +16,7 @@ const LOCK_WAIT_MS = 1500; // well inside the adapters' five-second hook timeout
 const MAX_START_CHARS = 1500;
 const BOARD = (p) => p === 'BOARD.md' || p.startsWith('board/');
 const INSTRUCTION_FILES = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md'];
-const WARDEN_TOOLS = ['doctor', 'init', 'state', 'capability_report', 'tier_start', 'stage_next', 'procedure_get', 'rule_list', 'pick_resolve', 'probe_run', 'evidence_record', 'checkpoint_record', 'stage_complete', 'waiver_record', 'rule_reopen', 'owed_update', 'catalog_update', 'gotchas_get'];
+const WARDEN_TOOLS = ['doctor', 'ask', 'init', 'state', 'capability_report', 'tier_start', 'stage_next', 'procedure_get', 'rule_list', 'pick_resolve', 'probe_run', 'evidence_record', 'checkpoint_record', 'stage_complete', 'waiver_record', 'rule_reopen', 'owed_update', 'catalog_update', 'gotchas_get'];
 
 // ---------- normalisers (specs/hooks.md section 2.1; tool names: specs/adapters/*, read 2026-12-22) ----------
 
@@ -315,7 +315,9 @@ export function sessionText(w, sid) {
   const board = G.readBoard(root);
   const errors = local.hook_error_log ?? [];
   const build = (k) => {
-    const lines = [SOURCE, shortForm().trim(), G.reorientation(state, con)];
+    const lines = [SOURCE, shortForm().trim()];
+    if (w.projectHint) lines.push(w.projectHint);
+    lines.push(G.reorientation(state, con));
     const data = ordered.slice(0, k).map(lineOf);
     if (nags.length > k) data.push(`- and ${nags.length - k} more (see doctor)`);
     if (board?.now.length) data.push('Board Now:', ...board.now.map((x) => `- ${cut(x)}`));
@@ -399,11 +401,11 @@ function recordError(local, message) {
   local.hook_error_log = [...(local.hook_error_log ?? []), message].slice(-5);
 }
 
-function decide(agent, event, payload, root, cwd) {
+function decide(agent, event, payload, root, cwd, projectHint) {
   const store = new Store(root);
   const n = normalise(agent, event, payload);
   const con = readConstitution(root);
-  const w = { agent, root, cwd, con };
+  const w = { agent, root, cwd, con, projectHint };
   w.paths = (n.paths ?? []).flatMap((p) => [rel(w, p, false), rel(w, p)]);
   const blocked = event === 'pre_tool' ? independentGates(n, w) : undefined;
   const reply = (tx) => {
@@ -424,7 +426,7 @@ function decide(agent, event, payload, root, cwd) {
     } catch {
       recordError(local, 'the state file does not parse');
       warning = 'Warden hook: .warden/state.json does not parse; the stage gates are off until it is repaired (see doctor).';
-      if (event !== 'pre_tool') return { decision: 'allow', warning };
+      if (event !== 'pre_tool') return { decision: 'allow', context: projectHint, warning };
       state = null;
     }
     Object.assign(w, { state, local });
@@ -442,7 +444,8 @@ function decide(agent, event, payload, root, cwd) {
         local.hook_error_log = [];
         return { decision: 'allow', context, warning };
       }
-      return { decision: 'allow', context: promptReply(n, w, local.session.id), warning };
+      const context = [promptReply(n, w, local.session.id), projectHint].filter(Boolean).join('\n');
+      return { decision: 'allow', context, warning };
     }
     const d = blocked ?? stageGates(n, w);
     if (warning) d.warning = warning;
@@ -487,10 +490,13 @@ export async function run(args) {
     const raw = readStdin();
     const payload = raw.trim() ? JSON.parse(raw) : {};
     agent = payloadAgent(agent, payload);
-    const cwd = payload.cwd ?? payload.workspacePaths?.[0] ?? process.cwd();
+    const cwd = resolve(payload.cwd ?? payload.workspacePaths?.[0] ?? process.cwd());
     root = findRepo(cwd);
-    if (!root || !existsSync(join(root, '.warden'))) d = event === 'session_start' ? { decision: 'allow', context: OUTSIDE } : { decision: 'allow' };
-    else d = decide(agent, event, payload, root, resolve(cwd));
+    const projectHint = agent === 'codex' && event !== 'pre_tool' ? `Pass project_dir=${cwd} on every Warden tool call.` : '';
+    if (!root || !existsSync(join(root, '.warden'))) {
+      const context = [event === 'session_start' && OUTSIDE, projectHint].filter(Boolean).join('\n');
+      d = { decision: 'allow', context };
+    } else d = decide(agent, event, payload, root, cwd, projectHint);
   } catch (e) {
     // The catch-all: a broken hook never locks the developer out (specs/hooks.md section 8).
     try {

@@ -45,9 +45,9 @@ async function at(stage) {
   return s;
 }
 
-test('the tool list has eighteen tools', async () => {
+test('the tool list has nineteen tools', async () => {
   const { toolList } = await import('../src/tools.js');
-  assert.equal(toolList().length, 18);
+  assert.equal(toolList().length, 19);
 });
 
 // Test 4 on real evidence (S-04)

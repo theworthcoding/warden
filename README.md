@@ -33,6 +33,8 @@ codex plugin marketplace add theworthcoding/warden
 
 Open `/plugins` in Codex and install Warden from the marketplace you added. Trust Warden’s hooks when prompted. If an update changes the hooks, trust them again.
 
+Founder questions appear as pickers through Warden’s `ask` tool.
+
 ### Copilot CLI
 
 ```sh

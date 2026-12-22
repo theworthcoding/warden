@@ -1,5 +1,5 @@
 // The local server's tools (specs/mcp-server.md section 7) and the reply envelope (section 6).
-import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync, lstatSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync, lstatSync, statSync } from 'node:fs';
 import { join, resolve, relative, isAbsolute, sep } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { catalog, text, procedure, brief, packageVersion } from './catalog.js';
@@ -23,6 +23,19 @@ const CHAR_CAP = 4000;
 export function makeContext(cwd = process.cwd()) {
   const root = findRepo(cwd);
   return { cwd, root, store: root ? new Store(root) : null, sessionId: null, startedAt: Date.now() };
+}
+
+function contextAt(ctx, dir) {
+  if (typeof dir !== 'string' || !isAbsolute(dir)) refuse('"project_dir" must be an absolute path.');
+  if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) refuse('"project_dir" must be an existing directory.');
+  const root = findRepo(dir);
+  if (root === ctx.root && root) return ctx;
+  const existing = ctx.projects?.get(root);
+  if (existing) return existing;
+  const project = { cwd: dir, root, store: root ? new Store(root) : null, sessionId: null, startedAt: ctx.startedAt };
+  // A client can call tools in multiple projects. Keep session state per repository.
+  if (root) (ctx.projects ??= new Map()).set(root, project);
+  return project;
 }
 
 // The session this server process belongs to: the hook's, when a hook marked one in the last two minutes,
@@ -112,7 +125,7 @@ T.doctor = {
     const lines = [];
     const caps = cat().capabilities;
     if (!ctx.root) {
-      lines.push('Finding: not a git repository. Every tool except `doctor` and `init` refuses until the work runs inside a git work tree. Ask before running `git init`.');
+      lines.push('Finding: not a git repository. The `doctor`, `init` and `ask` tools are available here. Ask before running `git init`.');
       lines.push('', 'Checks to run yourself, then report each with `capability_report`:');
       for (const c of caps) lines.push(`- ${c.id}: ${c.label}. Check: ${c.check}`);
       return lines.join('\n');
@@ -171,6 +184,64 @@ T.doctor = {
       if (board.now.length) lines.push(out.fence(board.now.join('\n'), 'BOARD.md Now'));
     }
     return lines.join('\n');
+  },
+};
+
+const nonBlank = (value) => typeof value === 'string' && value.trim().length > 0;
+
+T.ask = {
+  description: 'Ask the founder one question in an agent-rendered picker. Include helpful options and let the founder type their own answer for open questions.',
+  input: {
+    question: { type: 'string', required: true },
+    options: {
+      type: 'array', required: true, minItems: 2, maxItems: 6,
+      items: {
+        type: 'object',
+        properties: { label: { type: 'string' }, description: { type: 'string' } },
+        required: ['label', 'description'],
+        additionalProperties: false,
+      },
+    },
+    recommended: { type: 'string', desc: 'The label of the option to put first and mark as recommended.' },
+    allow_other: { type: 'boolean', default: true, desc: 'Let the founder type their own answer.' },
+  },
+  outsideRepo: true,
+  async run(_ctx, { question, options, recommended, allow_other = true }, { elicit }) {
+    if (!nonBlank(question)) refuse('"question" must be non-empty text.');
+    if (!Array.isArray(options) || options.length < 2 || options.length > 6 ||
+        options.some((o) => !nonBlank(o?.label) || !nonBlank(o?.description))) {
+      refuse('"options" must have 2 to 6 options with non-empty labels and descriptions.');
+    }
+    const labels = new Set(options.map((o) => o.label));
+    if (labels.size !== options.length) refuse('Option labels must be unique.');
+    if (recommended !== undefined && !labels.has(recommended)) refuse('"recommended" must match an option label.');
+    if (typeof allow_other !== 'boolean') refuse('"allow_other" must be a boolean.');
+    if (!elicit) return 'This agent cannot show a picker. Ask in chat: one question, numbered options, recommended first, and a way to type an answer.';
+
+    const ordered = recommended === undefined ? options : [
+      options.find((o) => o.label === recommended),
+      ...options.filter((o) => o.label !== recommended),
+    ];
+    const choices = ordered.map(({ label }) => ({ const: label, title: label === recommended ? `${label} (Recommended)` : label }));
+    const message = [question, ...ordered.map((o, i) => `${choices[i].title}: ${o.description}`)].join('\n');
+    const properties = {
+      choice: { type: 'string', title: 'Choose one', oneOf: choices, enum: choices.map((c) => c.const), enumNames: choices.map((c) => c.title) },
+    };
+    if (allow_other) properties.other = { type: 'string', title: 'Or type your own answer' };
+    const requestedSchema = { type: 'object', properties, ...(!allow_other && { required: ['choice'] }) };
+    let answer;
+    try {
+      answer = await elicit({ mode: 'form', message, requestedSchema });
+    } catch (e) {
+      refuse(`Could not show the picker. ${e.message}`);
+    }
+    if (answer?.action === 'decline') return 'The founder declined to answer';
+    if (answer?.action === 'cancel') return 'The founder cancelled';
+    if (answer?.action === 'accept') {
+      if (allow_other && nonBlank(answer.content?.other)) return `The founder typed: ${answer.content.other}`;
+      if (labels.has(answer.content?.choice)) return `The founder chose: ${answer.content.choice}`;
+    }
+    refuse("The founder's answer did not match the picker.");
   },
 };
 
@@ -796,13 +867,17 @@ function jsonSchema(input) {
   return { type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false };
 }
 
-export const toolList = () => Object.entries(TOOLS).map(([name, t]) => ({ name, description: t.description, inputSchema: jsonSchema(t.input) }));
+const projectInput = { type: 'string', desc: 'Absolute path to the project directory. Defaults to the server working directory.' };
+export const toolList = () => Object.entries(TOOLS).map(([name, t]) => ({
+  name, description: t.description, inputSchema: jsonSchema({ ...t.input, project_dir: projectInput }),
+}));
 
 // Run one tool and wrap its reply. Returns { text, isError }.
 export async function callTool(ctx, name, args = {}) {
   const token = G.newToken();
   const out = {
     token,
+    elicit: ctx.elicit,
     fence: (t, src) => G.fence(t, src, token),
     read() {
       let local = emptyLocal();
@@ -827,17 +902,21 @@ export async function callTool(ctx, name, args = {}) {
   let isError = false;
   try {
     if (!tool) refuse(`Unknown tool "${name}". Tools: ${Object.keys(TOOLS).join(', ')}.`);
-    if (!ctx.root && ctx.cwd) {
+    if (args == null || typeof args !== 'object' || Array.isArray(args)) refuse('Tool input must be an object.');
+    if (Object.hasOwn(args, 'project_dir')) {
+      const original = ctx;
+      ctx = null;
+      ctx = contextAt(original, args.project_dir);
+    } else if (!ctx.root && ctx.cwd) {
       // The folder may have become a repository after this server started (git init in a blank folder).
       const root = findRepo(ctx.cwd);
-      if (root) Object.assign(ctx, { root, store: new Store(root) });
+      if (root) ctx = ctx.projects?.get(root) ?? Object.assign(ctx, { root, store: new Store(root) });
     }
-    if (!ctx.root && !tool.outsideRepo) refuse('not a git repository. Warden serves only a git work tree. Ask before running `git init`, or start the agent inside an existing repository. `doctor` and `init` still work.');
-    if (args == null || typeof args !== 'object' || Array.isArray(args)) refuse('Tool input must be an object.');
-    const accepted = Object.keys(tool.input);
+    if (!ctx.root && !tool.outsideRepo) refuse('not a git repository. Warden serves only a git work tree. Ask before running `git init`, or start the agent inside an existing repository. `doctor`, `init` and `ask` still work.');
+    const accepted = [...Object.keys(tool.input), 'project_dir'];
     const unknown = Object.keys(args).filter((k) => !accepted.includes(k));
     if (unknown.length) refuse(`Unknown input ${unknown.map((k) => `"${k}"`).join(', ')}. Accepted inputs: ${accepted.length ? accepted.join(', ') : 'none'}.`);
-    const missing = accepted.filter((k) => tool.input[k].required && args[k] == null);
+    const missing = Object.keys(tool.input).filter((k) => tool.input[k].required && args[k] == null);
     if (missing.length) refuse(`Missing input: ${missing.join(', ')}. ${missing.map((k) => `${k}: ${tool.input[k].desc ?? tool.input[k].type}`).join(' ')}`);
     const hit = G.scanInput(args);
     if (hit) refuse(`The input field "${hit.field}" matches a credential pattern (${hit.cls}). Nothing was stored. Remove the value and refer to the credential by its variable name.`);
@@ -848,10 +927,11 @@ export async function callTool(ctx, name, args = {}) {
       isError = true;
     } else throw e;
   }
+  if (name === 'ask') return { text: body, isError };
   // Re-orientation line and due line.
   let head = 'Warden: no tier started.';
   let due = '';
-  if (ctx.root) {
+  if (ctx?.root) {
     const { state, local, con, stateError } = out.read();
     if (stateError) head = 'Warden: the state file does not parse; see `doctor`.';
     else {

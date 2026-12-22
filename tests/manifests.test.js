@@ -27,6 +27,7 @@ function hookCommands(file) {
 }
 const SHIM_EVENTS = ['session_start', 'prompt', 'pre_tool'];
 const NPX = `npx --prefer-offline -y ${PKG}@${V} hook`;
+const CODEX_HOOK = 'node "${PLUGIN_ROOT}/bin/warden.js" hook codex';
 
 test('root plugin.json uses only allowed top-level keys', () => {
   const m = json('plugin.json');
@@ -40,7 +41,7 @@ test('root plugin.json uses only allowed top-level keys', () => {
 test('S-15: every manifest version and package pin equals package.json', () => {
   for (const f of ['plugin.json', '.claude-plugin/plugin.json', '.antigravity-plugin/plugin.json'])
     assert.equal(json(f).version, V, f);
-  for (const f of ['hooks.json', 'hooks/codex.json', 'com.github.copilot/hooks/hooks.json', 'mcp.json', 'mcp_config.json']) {
+  for (const f of ['hooks.json', 'com.github.copilot/hooks/hooks.json', 'mcp_config.json']) {
     const text = readFileSync(root(f), 'utf8');
     const versions = [...text.matchAll(/@theworthcoding\/warden@([^\s"]+)/g)].map((x) => x[1]);
     assert.ok(versions.length > 0, `${f} pins no version`);
@@ -57,18 +58,15 @@ test('the release README does not name planning files', () => {
 });
 
 test('each MCP entry names server warden and the exact package version, or the plugin-root executable', () => {
-  for (const f of ['mcp.json', 'mcp_config.json', '.mcp.json']) {
+  const entries = {
+    'mcp.json': { type: 'stdio', command: 'node', args: ['${PLUGIN_ROOT}/bin/warden.js', 'mcp'] },
+    'mcp_config.json': { command: 'npx', args: ['-y', `${PKG}@${V}`, 'mcp'] },
+    '.mcp.json': { command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/bin/warden.js', 'mcp'] },
+  };
+  for (const [f, entry] of Object.entries(entries)) {
     const servers = json(f).mcpServers;
-    assert.deepEqual(Object.keys(servers), ['warden'], f);
-    const s = servers.warden;
-    if (s.command === 'npx') assert.deepEqual(s.args.slice(-2), [`${PKG}@${V}`, 'mcp'], f);
-    else {
-      // Q-12 fallback: node + plugin-root path; the version is the plugin's own
-      assert.equal(s.command, 'node', f);
-      assert.deepEqual(s.args, ['${CLAUDE_PLUGIN_ROOT}/bin/warden.js', 'mcp'], f);
-    }
+    assert.deepEqual(servers, { warden: entry }, f);
   }
-  assert.equal(json('mcp.json').mcpServers.warden.type, 'stdio');
 });
 
 test('hook files register each event key with its own shim event and agent, timeout 5', () => {
@@ -87,6 +85,7 @@ test('hook files register each event key with its own shim event and agent, time
       assert.ok(c.command.endsWith(` hook ${agent} ${keys[c.event]}`), `${file}: ${c.event} runs "${c.command}"`);
       assert.equal(c.timeout, 5, `${file}: ${c.event} timeout`);
       if (file === 'hooks/hooks.json') assert.ok(c.command.startsWith('node "${CLAUDE_PLUGIN_ROOT}/bin/warden.js"'), file);
+      else if (file === 'hooks/codex.json') assert.equal(c.command, `${CODEX_HOOK} ${keys[c.event]}`, file);
       else assert.ok(c.command.startsWith(NPX), file);
     }
   }

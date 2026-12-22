@@ -12,7 +12,7 @@ if (!version || version.trim() !== version || !semver.test(version) || extra.len
 }
 
 const manifests = ['package.json', 'plugin.json', '.claude-plugin/plugin.json', '.antigravity-plugin/plugin.json'];
-const pinnedFiles = ['mcp.json', 'mcp_config.json', 'hooks.json', 'hooks/codex.json', 'com.github.copilot/hooks/hooks.json'];
+const pinnedFiles = ['mcp_config.json', 'hooks.json', 'com.github.copilot/hooks/hooks.json'];
 const root = new URL('../', import.meta.url);
 const updates = new Map();
 
@@ -24,7 +24,7 @@ for (const path of manifests) {
   updates.set(file, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
-// Claude runs the bundled entry points directly. Other adapters pin the npm package.
+// Update adapters that launch the npm package.
 for (const path of pinnedFiles) {
   const file = new URL(path, root);
   const source = readFileSync(file, 'utf8');

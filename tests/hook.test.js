@@ -310,18 +310,32 @@ test('the gotchas reminder: once per vendor per session, none when fetched, none
 });
 
 // Test 14 (H-14)
-test('outside a Warden project every event is allowed and the session-start text is the two-sentence form', () => {
+test('outside a Warden project every event is allowed and Codex gets the project path', () => {
   const dir = repo();
   for (const a of AGENTS) {
     const s = hook(a, 'session_start', P[a].session_start(dir));
-    assert.equal(s.context, 'Warden is installed for this agent. The warden-bootstrap skill starts it in this repository.', a);
-    assert.equal(hook(a, 'prompt', P[a].prompt(dir, 'warden waive SEC-05: a reason of three words')).decision, 'allow');
+    const hint = `Pass project_dir=${dir} on every Warden tool call.`;
+    const start = 'Warden is installed for this agent. The warden-bootstrap skill starts it in this repository.';
+    assert.equal(s.context, a === 'codex' ? `${start}\n${hint}` : start, a);
+    const prompt = hook(a, 'prompt', P[a].prompt(dir, 'warden waive SEC-05: a reason of three words'));
+    assert.equal(prompt.decision, 'allow');
+    assert.equal(prompt.context, a === 'codex' ? hint : '', a);
     assert.equal(hook(a, 'pre_tool', P[a].read(dir, '.env')).decision, 'allow', a);
     assert.equal(hook(a, 'pre_tool', P[a].write(dir, 'src/x.js', 'x')).decision, 'allow', a);
   }
   assert.deepEqual(readdirSync(dir).filter((f) => f === '.warden'), [], 'nothing written');
   const plain = tempDir();
   assert.equal(hook('claude', 'pre_tool', P.claude.read(plain, '.env')).decision, 'allow');
+});
+
+test('Codex injects the session cwd in an active project on session start and prompt', async () => {
+  const dir = await project('foundation');
+  const subdir = join(dir, 'a folder');
+  mkdirSync(subdir);
+  const hint = `Pass project_dir=${subdir} on every Warden tool call.`;
+  for (const [event, payload] of [['session_start', P.codex.session_start(subdir)], ['prompt', P.codex.prompt(subdir, 'carry on')]]) {
+    assert.ok(hook('codex', event, payload).context.split('\n').includes(hint));
+  }
 });
 
 // Test 15 (H-15)

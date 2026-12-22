@@ -2,13 +2,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, writeFileSync, readFileSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { BIN, repo, server, tempDir, state, editState, started, jumpTo, report, writeConstitution, checkpointStage } from './helpers.js';
 import { catalog } from '../src/catalog.js';
 
-const EXPECTED_TOOLS = ['doctor', 'init', 'state', 'capability_report', 'tier_start', 'stage_next', 'procedure_get', 'rule_list', 'pick_resolve', 'checkpoint_record', 'stage_complete', 'probe_run', 'evidence_record', 'waiver_record', 'rule_reopen', 'owed_update', 'catalog_update', 'gotchas_get'];
+const EXPECTED_TOOLS = ['doctor', 'ask', 'init', 'state', 'capability_report', 'tier_start', 'stage_next', 'procedure_get', 'rule_list', 'pick_resolve', 'checkpoint_record', 'stage_complete', 'probe_run', 'evidence_record', 'waiver_record', 'rule_reopen', 'owed_update', 'catalog_update', 'gotchas_get'];
 const cp = (s, summary = 'did the stage') => s.call('checkpoint_record', { ...checkpointStage(s.dir), summary, lines: ['$ true', 'exit 0'] });
 
 function mcpSession(cwd, messages) {
@@ -16,7 +18,7 @@ function mcpSession(cwd, messages) {
   return r.stdout.trim().split('\n').map((l) => JSON.parse(l));
 }
 
-test('a server started in a git repository lists exactly the eighteen tools', () => {
+test('a server started in a git repository lists exactly the nineteen tools', () => {
   const out = mcpSession(repo(), [
     { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '0' } } },
     { jsonrpc: '2.0', method: 'notifications/initialized' },
@@ -24,14 +26,131 @@ test('a server started in a git repository lists exactly the eighteen tools', ()
   ]);
   assert.equal(out[0].result.serverInfo.name, 'warden');
   assert.deepEqual(out[1].result.tools.map((t) => t.name).sort(), [...EXPECTED_TOOLS].sort());
-  for (const t of out[1].result.tools) assert.equal(t.inputSchema.type, 'object');
+  for (const t of out[1].result.tools) {
+    assert.equal(t.inputSchema.type, 'object');
+    assert.equal(t.inputSchema.properties.project_dir.type, 'string');
+    assert.ok(!t.inputSchema.required?.includes('project_dir'));
+  }
 });
 
-test('outside a git repository every tool except doctor and init refuses with "not a git repository"', async () => {
+const QUESTION = {
+  question: 'What should we build?',
+  options: [
+    { label: 'Marketplace', description: 'Help people buy and sell.' },
+    { label: 'Subscription', description: 'Charge for access each month.' },
+  ],
+  recommended: 'Subscription',
+};
+
+function mcpClient(t, cwd) {
+  const child = spawn(process.execPath, [BIN, 'mcp'], { cwd, stdio: ['pipe', 'pipe', 'inherit'] });
+  const exited = once(child, 'exit');
+  t.after(() => child.kill());
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  return {
+    send: (message) => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n'),
+    async receive() {
+      const line = await lines.next();
+      assert.equal(line.done, false, 'server closed before replying');
+      return JSON.parse(line.value);
+    },
+    async close() {
+      child.stdin.end();
+      assert.deepEqual(await exited, [0, null]);
+    },
+  };
+}
+
+for (const { name, elicitation = { form: {}, url: {} }, response, expected, allowOther = true, isError = false } of [
+  { name: 'choice while another request completes', response: { result: { action: 'accept', content: { choice: 'Subscription' } } }, expected: 'The founder chose: Subscription' },
+  { name: 'typed answer using legacy elicitation', elicitation: {}, response: { result: { action: 'accept', content: { other: 'A booking app' } } }, expected: 'The founder typed: A booking app' },
+  { name: 'decline', response: { result: { action: 'decline' } }, expected: 'The founder declined to answer', allowOther: false },
+  { name: 'cancel', response: { result: { action: 'cancel' } }, expected: 'The founder cancelled' },
+  { name: 'client error', response: { error: { code: -32603, message: 'form failed' } }, expected: /form failed/, isError: true },
+  { name: 'unrecognized choice', response: { result: { action: 'accept', content: { choice: 'Unlisted' } } }, expected: /answer did not match/, isError: true },
+  { name: 'stdin closure', expected: /stdin closed/, isError: true },
+]) {
+  test(`ask handles ${name}`, { timeout: 4000 }, async (t) => {
+    const client = mcpClient(t, tempDir());
+    client.send({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: { elicitation } } });
+    assert.equal((await client.receive()).result.protocolVersion, '2025-06-18');
+    client.send({ id: 2, method: 'tools/call', params: { name: 'ask', arguments: { ...QUESTION, ...(!allowOther && { allow_other: false }) } } });
+    const request = await client.receive();
+    assert.equal(request.method, 'elicitation/create');
+    assert.equal(request.params.mode, 'form');
+    assert.equal(request.params.message, 'What should we build?\nSubscription (Recommended): Charge for access each month.\nMarketplace: Help people buy and sell.');
+    const { properties, required = [] } = request.params.requestedSchema;
+    assert.deepEqual(properties.choice.oneOf, [
+      { const: 'Subscription', title: 'Subscription (Recommended)' },
+      { const: 'Marketplace', title: 'Marketplace' },
+    ]);
+    assert.deepEqual(properties.choice.enum, ['Subscription', 'Marketplace']);
+    assert.deepEqual(properties.choice.enumNames, ['Subscription (Recommended)', 'Marketplace']);
+    if (allowOther) {
+      assert.equal(properties.other.title, 'Or type your own answer');
+      assert.ok(!required.includes('choice') && !required.includes('other'));
+    } else {
+      assert.equal(properties.other, undefined);
+      assert.deepEqual(required, ['choice']);
+    }
+    client.send({ id: 3, method: 'tools/list' });
+    const list = await client.receive();
+    assert.equal(list.id, 3);
+    assert.ok(list.result.tools.some((tool) => tool.name === 'ask'));
+
+    if (response) client.send({ id: request.id, ...response });
+    else await client.close();
+    const reply = await client.receive();
+    assert.equal(reply.id, 2);
+    assert.equal(reply.result.isError, isError);
+    if (typeof expected === 'string') assert.equal(reply.result.content[0].text, expected);
+    else assert.match(reply.result.content[0].text, expected);
+    if (response) await client.close();
+  });
+}
+
+test('ask offers the chat fallback with no elicitation or with URL-only elicitation', () => {
+  for (const capabilities of [{}, { elicitation: { url: {} } }]) {
+    const [, reply] = mcpSession(tempDir(), [
+      { jsonrpc: '2.0', id: 1, method: 'initialize', params: { capabilities } },
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'ask', arguments: QUESTION } },
+    ]);
+    assert.equal(reply.result.isError, false);
+    assert.equal(reply.result.content[0].text, 'This agent cannot show a picker. Ask in chat: one question, numbered options, recommended first, and a way to type an answer.');
+  }
+});
+
+test('server/discover returns method not found so a client can fall back to initialize', () => {
+  const [discover, initialize] = mcpSession(tempDir(), [
+    { jsonrpc: '2.0', id: 1, method: 'server/discover', params: { protocolVersion: '2026-07-28' } },
+    { jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '2025-06-18' } },
+  ]);
+  assert.equal(discover.error.code, -32601);
+  assert.equal(initialize.result.protocolVersion, '2025-06-18');
+});
+
+test('project_dir selects the repository per call and detects a late git init', { timeout: 4000 }, async (t) => {
+  const project = tempDir();
+  const client = mcpClient(t, tempDir());
+  const stateAt = async (args) => {
+    client.send({ id: 1, method: 'tools/call', params: { name: 'state', arguments: args } });
+    return (await client.receive()).result;
+  };
+  assert.match((await stateAt({ project_dir: project })).content[0].text, /not a git repository/);
+  assert.equal(spawnSync('git', ['init', '-q'], { cwd: project }).status, 0);
+  assert.match((await stateAt({ project_dir: project })).content[0].text, /No tier started/);
+  assert.match((await stateAt({})).content[0].text, /not a git repository/);
+  const relative = await stateAt({ project_dir: '.' });
+  assert.equal(relative.isError, true);
+  assert.match(relative.content[0].text, /project_dir.*absolute/);
+  await client.close();
+});
+
+test('outside a git repository every tool except doctor, init and ask refuses with "not a git repository"', async () => {
   const s = server(tempDir());
   for (const name of EXPECTED_TOOLS) {
-    const r = await s.call(name, {});
-    if (name === 'doctor' || name === 'init') assert.equal(r.isError, false, name);
+    const r = await s.call(name, name === 'ask' ? QUESTION : {});
+    if (name === 'doctor' || name === 'init' || name === 'ask') assert.equal(r.isError, false, name);
     else assert.match(r.text, /not a git repository/, name);
   }
   assert.match((await s.call('doctor')).text, /not a git repository/);
@@ -41,7 +160,7 @@ test('an unknown input is refused with the list of accepted inputs', async () =>
   const s = server();
   const r = await s.call('rule_list', { colour: 'red' });
   assert.equal(r.isError, true);
-  assert.match(r.text, /Accepted inputs: stage, domain, level, status/);
+  assert.match(r.text, /Accepted inputs: stage, domain, level, status, project_dir/);
 });
 
 test('every reply starts with the re-orientation line', async () => {
