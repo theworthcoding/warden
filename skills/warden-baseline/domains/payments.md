@@ -1,7 +1,7 @@
 # Domain: payments
 
 ## Pick
-The pick depends on seller country, what is sold and to whom; the server applies the first matching row. Default for subscriptions: the gateway's own subscription product plus a local table kept in step by webhooks. Third-party layers (Chargebee, or Lago when self-hosting) only for two gateways sharing a plan catalog, metered pricing or quotes. Never an in-house billing engine. PayPal is the second method (PAY-09). Live mode is a separate yes later. Rules apply only when something is sold; PAY-03 and PAY-04 only to subscriptions.
+The pick depends on seller country, what is sold and to whom. The server applies the first eligible row. If no row fits a digital product and Stripe serves the seller, use Stripe Checkout with Stripe Billing for subscriptions. Confirm uncertain eligibility before recommending a provider. Use the gateway's own subscription product with a local table kept in step by webhooks. Add Chargebee or self-hosted Lago only for two gateways sharing a plan catalog, metered pricing or quotes. Never build a billing engine. PayPal is the second method (PAY-09). Live mode needs its own yes. Rules apply only when something is sold. PAY-03 and PAY-04 apply only to subscriptions.
 
 | # | Seller | Sold | To | Pick |
 |---|---|---|---|---|
@@ -34,7 +34,8 @@ Hosted checkout (PAY-01), webhook-driven state (PAY-02), tax (PAY-05), portal an
 
 ## Ask the developer
 - What exactly is sold, to whom, from which country?
-- Do you accept the fee shown, with its address and date?
+- If the budget is zero or the founder is wary of payments, first offer a free first version and choosing payments later.
+- Ask about a new fee only after verifying the price for the seller's country. Show the page and date. Keep any acceptance already recorded for the same fee.
 
 ## Red flags
 | Thought | Reality |

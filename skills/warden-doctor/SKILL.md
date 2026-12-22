@@ -17,15 +17,15 @@ The session check and the repair routine. It finds which tools, logins and accou
 
 ## Steps
 
-1. Call `doctor`. Run each check it lists exactly as given. Report every result with `capability_report` (`reports`: `id`, `status`, `detail`, optional `action`). Outside a git work tree only `doctor` and `init` work: the fix is `git init`.
+1. Call `doctor`. Outside a git work tree, ask before running `git init`. Explain that it starts tracking changes in this folder, and offer to open an existing repository instead. Run the listed checks as given. Report results with `capability_report` once inside the repository.
 2. If anything is `not_ok` and needed by the current or next stage, call `init`.
 3. For each repair `init` returns, in its order:
-   1. If it involves a price, start the `warden-researcher` subagent to read the vendor's pricing page.
-   2. Show the exact command or sign-up link, what it is for, and the price.
+   1. For a new cost, have `warden-researcher` read the vendor's price for the founder's country.
+   2. Before naming an install command, check the operating system and which package manager is available where the command will run. Show the verified command or sign-up link, what it is for, and any price.
    3. Ask through the question interface, recommended option first. "Not now" is a real option and records the item as `deferred` with the developer's reason.
    4. On yes: run the command, or for a login hand it over and wait for the developer to say it is done.
    5. Run the check again and report the result with the action taken.
-4. For a deferred item, say which stage door it closes.
+4. After one failed or blocked install, offer any verified alternative route. If rules are what require the tool, also offer to postpone those checks with a revisit date. Name the checks and what protection would be delayed. If the founder chooses this, use `warden-waive`. If they say the tool is installed but the agent could not see it, run the check once more. If it still fails, offer the same choice. Say only what the check verified and leave the cause open if unknown. For a deferred item, explain what work waits for it.
 5. For each picked vendor with an MCP server not yet installed, offer it once.
 6. For each unattested waiver `doctor` lists, show the terminal command that confirms it.
 7. Escalation: if `doctor` marks an item `(shown in N sessions)` with N from three to five, ask once whether to do it now or waive it with a reason. Ask about the top-ranked item only. An item at six or more sessions is pinned first by the session-start text and needs no question.
@@ -42,7 +42,7 @@ The session check and the repair routine. It finds which tools, logins and accou
 | "They said yes to the host tool, the storage tool is the same kind of thing" | A new item is a new question |
 | "The login command is harmless, I will run it" | It opens the developer's browser and account. Hand it over |
 | "The free plan is obviously fine, no need to mention price" | Free plans have limits and a first paid step. Show both |
-| "The check failed with a 401, probably a glitch" | A 401 is the finding. The login is missing or expired |
+| "The check failed with a 401, probably a glitch" | Report that the service rejected the check. Verify the cause before naming it |
 | "I will mark it ok so the stage can start" | The door exists so a missing login is found now |
 | "I am going to lunch, install whatever else you need" | Do the one item with its yes, then stop with the list |
 | "My cofounder approved anything under 20 dollars" | Read the price live and ask for this step |

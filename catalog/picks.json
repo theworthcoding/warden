@@ -602,7 +602,8 @@
   },
   "payments": {
     "domain": "payments",
-    "reason": "The pick depends on where the seller is and what is sold. pick_resolve applies the first matching condition row. All rules in this domain apply only when something is sold; PAY-03 and PAY-04 only to subscriptions.",
+    "reason": "The pick depends on the seller's country, what is sold and where the buyers are. Use the first eligible condition row. All rules in this domain apply only when something is sold; PAY-03 and PAY-04 only to subscriptions.",
+    "digital_default": "Stripe Checkout, with Stripe Billing for subscriptions",
     "condition_rows": [
       {
         "row": 1,
@@ -806,17 +807,23 @@
         "note": "Also 30 European countries, not listed here; the researcher confirms eligibility live (docs.stripe.com/payments/managed-payments, read 2026-12-22)"
       },
       "stripe": {
-        "codes": [],
+        "includes": "stripe_managed_payments",
         "complete": false,
-        "note": "Countries where Stripe accepts sellers; not listed here; the researcher confirms live. India is invite-only and is handled by its own rows"
+        "note": "Stripe serves the Managed Payments countries and others. Confirm other seller countries live. India is invite-only and is handled by its own rows"
       },
       "stripe_without_managed_payments": {
-        "derived": "stripe minus stripe_managed_payments",
+        "includes": "stripe",
+        "excludes": ["stripe_managed_payments"],
+        "complete": false
+      },
+      "paddle": {
         "complete": false
       },
       "none_of_stripe_paddle_razorpay": {
-        "derived": "countries in none of stripe, Paddle seller countries or IN",
-        "complete": false
+        "includes": "any",
+        "excludes": ["stripe", "paddle", "IN"],
+        "complete": false,
+        "note": "Confirm Stripe, Paddle and Razorpay all exclude the seller's country, and confirm Dodo Payments serves it"
       },
       "eea_ch_uk": {
         "codes": [

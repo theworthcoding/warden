@@ -112,7 +112,7 @@ T.doctor = {
     const lines = [];
     const caps = cat().capabilities;
     if (!ctx.root) {
-      lines.push('Finding: not a git repository. Every tool except `doctor` and `init` refuses until the work runs inside a git work tree (git init).');
+      lines.push('Finding: not a git repository. Every tool except `doctor` and `init` refuses until the work runs inside a git work tree. Ask before running `git init`.');
       lines.push('', 'Checks to run yourself, then report each with `capability_report`:');
       for (const c of caps) lines.push(`- ${c.id}: ${c.label}. Check: ${c.check}`);
       return lines.join('\n');
@@ -174,7 +174,7 @@ T.init = {
   run(ctx, _a, out) {
     const local = ctx.store ? ctx.store.readLocal() : { capabilities: {} };
     const lines = ['Repairs, one at a time; ask the developer before each and re-run its check after:'];
-    if (!ctx.root) lines.push('- Not a git repository. Run `git init` in the project folder (or open the agent inside the repository). Re-run `doctor`.');
+    if (!ctx.root) lines.push('- Not a git repository. Ask whether to run `git init` in the project folder or open the agent inside an existing repository. Re-run `doctor` once inside a repository.');
     for (const c of cat().capabilities) {
       const rep = local.capabilities[c.id];
       if (rep?.status === 'ok') continue;
@@ -249,7 +249,7 @@ T.tier_start = {
   run(ctx, a) {
     const tier = cat().tiers.find((t) => t.key === a.tier);
     if (!tier) refuse(`Unknown tier "${a.tier}". Tiers: ${cat().tiers.map((t) => t.key).join(', ')}.`);
-    if (a.confirmed !== true) refuse('The developer has not confirmed. Recommend the tier in one or two sentences, ask for the tier and a pace (autonomous or step), then call again with confirmed true.');
+    if (a.confirmed !== true) refuse('The developer has not confirmed. Explain the setup and ask if they want to start. After they agree, ask how often they want to pause for review, then call again with confirmed true.');
     return ctx.store.transact((tx) => {
       const s = tx.state;
       if (s.tier?.status === 'live') refuse(`Tier ${s.tier.key} is already live, at stage ${s.current_stage}. Call \`stage_next\`.`);
@@ -282,7 +282,7 @@ T.stage_next = {
       requireLiveTier(s);
       const key = s.current_stage;
       const closed = doorProblems(key, s, tx.local, con);
-      if (closed.length) refuse(`The door of stage ${key} is closed. Capabilities not reported ok on this machine: ${closed.join(', ')}. Call \`init\` for the repairs, then report with \`capability_report\`, or waive the rules that need them.`);
+      if (closed.length) refuse(`The door of stage ${key} is closed. Capabilities not reported ok on this machine: ${closed.join(', ')}. Call \`init\` for the repairs, then report with \`capability_report\`. After a failed or blocked install, offer a verified alternative or ask whether the developer wants to waive the rules that need it and set a revisit date. A capability required by the stage itself still needs repair.`);
       const seq = tx.bump();
       s.stages[key] = { ...s.stages[key], status: 'served', served_seq: seq };
       tx.log({ event: 'stage_served', tool: 'stage_next', ids: [key], note: 'served; any earlier checkpoint is void' });
@@ -825,7 +825,7 @@ export async function callTool(ctx, name, args = {}) {
       const root = findRepo(ctx.cwd);
       if (root) Object.assign(ctx, { root, store: new Store(root) });
     }
-    if (!ctx.root && !tool.outsideRepo) refuse('not a git repository. Warden serves only a git work tree; run `git init` or start the agent inside the repository. `doctor` and `init` still work.');
+    if (!ctx.root && !tool.outsideRepo) refuse('not a git repository. Warden serves only a git work tree. Ask before running `git init`, or start the agent inside an existing repository. `doctor` and `init` still work.');
     if (args == null || typeof args !== 'object' || Array.isArray(args)) refuse('Tool input must be an object.');
     const accepted = Object.keys(tool.input);
     const unknown = Object.keys(args).filter((k) => !accepted.includes(k));

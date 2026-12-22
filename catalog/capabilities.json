@@ -3,7 +3,7 @@
     "id": "git",
     "label": "Git, and a repository in the working folder",
     "check": "Git answers its version; the folder is a work tree",
-    "repair": "Install git and run the work from inside a git repository (git init if the folder is new).",
+    "repair": "Install git with the developer's yes and work inside a git repository. Ask before running git init in a new folder.",
     "login": false,
     "first_door": "tier_start"
   },
@@ -35,7 +35,7 @@
     "id": "secret_scanner",
     "label": "gitleaks",
     "check": "It answers its version",
-    "repair": "Install gitleaks with the developer's yes, using their package manager.",
+    "repair": "Check the operating system and which package manager is available before offering a gitleaks install command. Ask before installing.",
     "login": false,
     "first_door": "scaffold"
   },

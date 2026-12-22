@@ -42,7 +42,7 @@ export const IDENTITY_ROWS = [
   ['Also read', 'every stage'],
 ];
 
-export const PICK_COLUMNS = ['Domain', 'Pick', 'Kind', 'Reason', 'Cost now', 'First paid step', 'Exit path', 'Cost accepted on'];
+export const PICK_COLUMNS = ['Domain', 'Pick', 'Kind', 'Reason', 'Cost now', 'First paid step', 'Exit path', 'Cost accepted on', 'Revisit'];
 export const WAIVER_COLUMNS = ['Rule', 'Level', 'Reason', 'Date', 'Attested', 'Revisit'];
 
 export function skeleton() {
@@ -162,12 +162,14 @@ export function readConstitution(root) {
       const domain = domainKeys.get((r[col('Domain')] ?? '').toLowerCase());
       if (!domain) continue;
       const pick = r[col('Pick')] ?? '';
+      const kind = (r[col('Kind')] ?? '').toLowerCase();
       picks[domain] = {
         pick,
-        kind: (r[col('Kind')] ?? '').toLowerCase(),
+        kind,
         cost_now: r[col('Cost now')] ?? '',
         accepted: r[col('Cost accepted on')] ?? '',
-        option: findOption(domain, pick),
+        revisit: r[col('Revisit')] ?? '',
+        option: kind === 'deferred' ? undefined : findOption(domain, pick),
       };
     }
   }
@@ -199,8 +201,16 @@ export function constitutionGaps(con) {
   const gaps = [...con.problems];
   for (const label of con.missing) gaps.push(`identity row "${label}" is missing or empty`);
   if (!con.hasPicksTable) gaps.push('the Picks table is missing');
-  for (const [domain, p] of Object.entries(con.picks))
-    if (costBearing(p.cost_now) && !/\d{4}-\d{2}-\d{2}/.test(p.accepted)) gaps.push(`pick "${p.pick}" (${domain}) has a cost or fee and no acceptance date in "Cost accepted on"`);
+  for (const [domain, p] of Object.entries(con.picks)) {
+    if (p.kind === 'deferred' || !costBearing(p.cost_now)) continue;
+    if (/^unconfirmed fee\b/i.test(p.cost_now)) {
+      const date = new Date(p.revisit);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(p.revisit) || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== p.revisit)
+        gaps.push(`pick "${p.pick}" (${domain}) has an unconfirmed fee and needs a date (YYYY-MM-DD) in "Revisit"`);
+    } else if (!/\d{4}-\d{2}-\d{2}/.test(p.accepted)) {
+      gaps.push(`pick "${p.pick}" (${domain}) has a cost or fee and no acceptance date in "Cost accepted on". Ask for acceptance of the verified price, or agree to defer the pick or revisit an unconfirmed fee.`);
+    }
+  }
   return gaps;
 }
 

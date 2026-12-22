@@ -27,7 +27,10 @@ function inCountrySet(set, code, sets, specific) {
   if (specific.has(code)) return 'no'; // a country with its own rows is handled there (for example India)
   const s = sets[set];
   if (!s) return 'unknown';
-  if (s.codes?.includes(code)) return 'yes';
+  const excluded = (s.excludes ?? []).map((name) => inCountrySet(name, code, sets, specific));
+  if (excluded.includes('yes')) return 'no';
+  if (s.codes?.includes(code) || (s.includes && inCountrySet(s.includes, code, sets, specific) === 'yes'))
+    return excluded.includes('unknown') ? 'unknown' : 'yes';
   return s.complete ? 'no' : 'unknown';
 }
 
@@ -54,7 +57,9 @@ export function resolvePayments(f) {
     if (c === 'yes') break;
   }
   const onRequest = rows.filter((r) => r.on_request && inCountrySet(r.seller_country, code, pay.country_sets, specific) === 'yes');
-  return { hits, onRequest, fallback: pay.options.filter((o) => o.kind === 'fallback') };
+  const useStripeCheckout = !hits.length && (f.sells === 'subscription' || f.sells === 'one-time') &&
+    f.goods === 'digital' && inCountrySet('stripe', code, pay.country_sets, specific) === 'yes';
+  return { hits, onRequest, useStripeCheckout, fallback: pay.options.filter((o) => o.kind === 'fallback') };
 }
 
 const money = (o) => `cost now: ${o.cost_now}; first paid step: ${o.first_paid_step}; growth trigger: ${o.growth_trigger}; exit path: ${o.exit_path}; capabilities: ${o.capabilities?.join(', ') || 'none'}; gotchas sheets: ${o.vendor_keys?.join(', ') || 'none (a practice)'}`;
@@ -77,11 +82,14 @@ export function pickResolve(f) {
   lines.push('## payments');
   const pay = picks.payments;
   try {
-    const { hits, onRequest, fallback } = resolvePayments(f);
-    if (!hits.length) lines.push(`- No condition row fits. Fallback: ${fallback.map((o) => o.name).join(', ')}; ${pay.options.find((o) => o.id === 'paypal')?.when ?? ''}`);
+    const { hits, onRequest, useStripeCheckout, fallback } = resolvePayments(f);
+    if (useStripeCheckout) {
+      lines.push(`- Pick: ${pay.digital_default}. Stripe serves the seller's country (${f.seller_country}).`);
+      lines.push(`  - ${money(pay.options.find((o) => o.id === 'stripe'))}.`);
+    } else if (!hits.length) lines.push(`- No condition row fits. Fallback: ${fallback.map((o) => o.name).join(', ')}; ${pay.options.find((o) => o.id === 'paypal')?.when ?? ''}`);
     for (const [i, h] of hits.entries()) {
       const opts = h.row.options.map((id) => pay.options.find((o) => o.id === id));
-      const head = i === 0 ? 'Pick' : 'If the country above is not eligible';
+      const head = i === 0 ? (h.confirm ? 'Conditional pick' : 'Pick') : 'If the country above is not eligible';
       lines.push(`- ${head} (condition row ${h.row.row}: seller ${h.row.seller_country_text}; sells ${h.row.sold_text}; buyers ${h.row.buyers_text}): ${h.row.pick_text}. Why: ${h.row.why}.` + (h.confirm ? ` Needs confirmation: ${h.confirm}.` : ''));
       for (const o of opts) lines.push(`  - ${o.name} (${o.kind}): ${money(o)}.`);
     }
@@ -91,7 +99,7 @@ export function pickResolve(f) {
     if (e instanceof MissingFact) return refuseMissing(e.message);
     throw e;
   }
-  lines.push('', 'Before any question that involves money, have the researcher read the vendor pricing page again.');
+  lines.push('', 'Before asking about a new cost, have the researcher read the vendor pricing page for the founder\'s country. Keep any acceptance already recorded for the same cost.');
   return lines.join('\n');
 }
 

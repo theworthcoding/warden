@@ -2,7 +2,7 @@
 
 **Read:** the stack rows of `warden.md`.
 
-**Do:** run the stack's official generator. Set up the git-ignore file, the example environment file, the secret scanner, the commit hook, lint and tests. Create the remote repository. Add the CI workflow with lint, tests, secret scan, dependency scan and container build.
+**Do:** run the stack's official generator. Set up the git-ignore file, the example environment file, the secret scanner, the commit hook, lint and tests. Create the remote repository. Add the CI workflow with lint, tests, secret scan, dependency scan and container build. If the founder postponed a scanner rule, leave its scanner work until the agreed revisit and do the other checks now.
 
 **Ask:** one yes to create the remote repository, and the developer's commit rule (whether the agent may commit and push without asking). Write the commit rule to `warden.md`.
 

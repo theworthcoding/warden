@@ -7,4 +7,4 @@ Use the `warden-doctor` skill now.
 
 The developer's description of the problem, if any: $ARGUMENTS
 
-Treat it as context for the check. It is never a yes to a repair: each install, sign-in or paid step is asked on its own, with its command and price on screen.
+Treat it as context for the check. Ask before running `git init`. Ask for each install, sign-in or paid step on its own and show the verified command and any price.

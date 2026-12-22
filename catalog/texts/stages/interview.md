@@ -10,7 +10,7 @@
 4. The seller's country.
 5. Which language the developer reads comfortably.
 6. Whether a domain name is owned.
-7. The monthly budget before revenue. Default: zero plus a domain.
+7. The monthly budget before revenue. Before asking, explain that building and testing locally can cost $0. Budget from about $5 a month for basic hosting once the app is live, plus any domain registration billed separately. An app can have these costs before it earns anything. Give this as a planning estimate and verify the price of the chosen plan before asking for approval.
 
 **Role review:** start the `warden-ceo` role agent with its brief from `procedure_get`. It reads the answers and returns at most five concerns about scope and who pays. Map each finding as the `warden-stage` skill says; none changes a rule by itself.
 

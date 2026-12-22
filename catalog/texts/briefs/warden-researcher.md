@@ -24,7 +24,7 @@ The product's name, domain, customer data or repository contents. No secrets fil
 | finding.quote | unless status is `unknown` | The passage, word for word, at most ten lines |
 | finding.status | yes | `read`, or `unknown` when the page failed, showed another country's prices, or only a summary was seen |
 
-An `unknown` price is never filled in. The lead shows the pricing address for the developer to read.
+Use the vendor's country selector or country-specific page when available. An `unknown` price stays unconfirmed. Return the pricing address and the reason you could not verify the price for that country.
 
 ## Rules
 

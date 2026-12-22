@@ -189,6 +189,41 @@ test('the constitution stage completes only with a parsing warden.md, every iden
   assert.equal(r.isError, false, r.text);
 });
 
+test('the constitution can complete with a deferred pick that still lists its fee', async () => {
+  const s = await started();
+  jumpTo(s.dir, 'constitution');
+  await s.call('stage_next');
+  await cp(s);
+  writeConstitution(s.dir);
+  const md = readFileSync(join(s.dir, 'warden.md'), 'utf8');
+  writeConstitution(s.dir, md.replace('| stripe | blessed |', '| stripe | deferred |').replace('| 2026-12-22 |', '| |'));
+  const r = await s.call('stage_complete');
+  assert.equal(r.isError, false, r.text);
+  assert.equal(state(s.dir).current_stage, 'scaffold');
+});
+
+test('an unconfirmed fee needs a revisit date instead of an acceptance date to complete the constitution', async () => {
+  const s = await started();
+  jumpTo(s.dir, 'constitution');
+  await s.call('stage_next');
+  await cp(s);
+  writeConstitution(s.dir);
+  const md = readFileSync(join(s.dir, 'warden.md'), 'utf8')
+    .replace('| Cost accepted on |\n|---|---|---|---|---|---|---|---|', '| Cost accepted on | Revisit |\n|---|---|---|---|---|---|---|---|---|')
+    .replace('No monthly fee; a percentage per payment', 'Unconfirmed fee: US card rate')
+    .replace('| 2026-12-22 |', '| | |');
+  writeConstitution(s.dir, md);
+  let r = await s.call('stage_complete');
+  assert.match(r.text, /has an unconfirmed fee and needs a date .* in "Revisit"/);
+  writeConstitution(s.dir, md.replace('| export | | |', '| export | | 2027-02-30 |'));
+  r = await s.call('stage_complete');
+  assert.equal(r.isError, true, r.text);
+  writeConstitution(s.dir, md.replace('| export | | |', '| export | | 2027-01-15 |'));
+  r = await s.call('stage_complete');
+  assert.equal(r.isError, false, r.text);
+  assert.equal(state(s.dir).current_stage, 'scaffold');
+});
+
 test('stage_complete returns COULD rules once and records them', async () => {
   const s = await started();
   jumpTo(s.dir, 'provision');
@@ -294,6 +329,18 @@ test('pick_resolve names a missing fact and applies the payment condition table'
   r = await s.call('pick_resolve', { ...base, sells: 'nothing yet' });
   assert.match(r.text, /condition row 1/);
   assert.match(r.text, /## ship\n- Pick \(blessed\): GitHub Actions/);
+});
+
+test('pick_resolve recommends Stripe for a US digital subscription with US buyers', async () => {
+  const s = server();
+  const base = { sells: 'subscription', customers: 'US freelancers', seller_country: 'US', data_region: 'us', stack: 'Next.js', budget: '$0', goods: 'digital' };
+  for (const buyers of ['inside_seller_country', 'mostly_home_market']) {
+    const r = await s.call('pick_resolve', { ...base, buyers });
+    assert.equal(r.isError, false, r.text);
+    const payments = r.text.split('## payments\n')[1];
+    assert.match(payments, /- Pick[^\n]*Stripe Checkout/);
+    assert.doesNotMatch(payments, /Dodo Payments/);
+  }
 });
 
 test('procedure_get refuses a key outside the current stage index', async () => {
