@@ -1,4 +1,6 @@
-# Stage 6 of 12: foundation
+# Step 6 of 12: laying the foundations
+
+I’ll set up basic protections and a way to spot problems before anyone uses your app.
 
 **Read:** `warden.md`; the `scaffold` checkpoint.
 

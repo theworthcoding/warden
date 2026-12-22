@@ -39,7 +39,7 @@ A detail file is required before a feature or bug enters Now: the goal in one se
 - **Start:** move the item to Now, write its detail file, and show the checks to the developer for a yes. If the title touches a baseline domain, use `warden-baseline` for the work.
 - **Finish:** run each check, move the line to Done with the check and date, trim Done to 20.
 - **Park:** a new idea raised mid-task goes to Later in one line, and work continues.
-- **Seed at handoff:** the first feature from the product brief to Next; requests parked during the tier; role agent concerns that matched no rule, with the role as source, found in the stage checkpoints' raw lines.
+- **Seed at handoff:** add planned work from `product.md` that is not already on the board, keep parked requests and add role agent concerns that matched no rule. Find those concerns in the checkpoints' raw lines and use the role as the source.
 
 ## Red flags
 

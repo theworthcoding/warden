@@ -22,7 +22,7 @@ const CHAR_CAP = 4000;
 
 export function makeContext(cwd = process.cwd()) {
   const root = findRepo(cwd);
-  return { cwd, root, store: root ? new Store(root) : null, sessionId: null };
+  return { cwd, root, store: root ? new Store(root) : null, sessionId: null, startedAt: Date.now() };
 }
 
 // The session this server process belongs to: the hook's, when a hook marked one in the last two minutes,
@@ -148,8 +148,15 @@ T.doctor = {
       if (logSeq !== undefined && state.seq !== logSeq) findings.push(`State sequence ${state.seq} differs from the last logged sequence ${logSeq}: the state files may have been edited outside Warden.`);
     }
     const hookSeen = local.session.hook_seen;
-    if (!hookSeen) findings.push('The hook shim has never run on this machine. On an adapted agent, repair its hooks (for Codex: trust the plugin hooks); other agents use the AGENTS.md block.');
-    else if (!G.hookRan(local)) findings.push(`The hook shim has not run in the last two minutes (last ${local.session.hook_agent ?? 'agent'} at ${hookSeen}).`);
+    if (hookSeen) {
+      if (!G.hookRan(local)) findings.push(`The hook shim has not run in the last two minutes (last ${local.session.hook_agent ?? 'agent'} at ${hookSeen}).`);
+    } else {
+      // Session-start hooks cannot log to a store that does not exist yet.
+      const createdAt = lstatSync(ctx.store.dir, { throwIfNoEntry: false })?.birthtimeMs;
+      if (createdAt > 0 && createdAt < Math.min(ctx.startedAt, Date.now() - G.HOOK_ACTIVE_MS)) {
+        findings.push('No hook runs have been recorded in this repository. On an adapted agent, check its hooks (for Codex: trust the plugin hooks); other agents use the AGENTS.md block.');
+      }
+    }
     if (local.hook_errors) findings.push(`Hook errors recorded: ${local.hook_errors}.`);
     lines.push(...(findings.length ? findings.map((f) => `- ${f}`) : ['- none']));
     if (!stateError) {
@@ -249,7 +256,7 @@ T.tier_start = {
   run(ctx, a) {
     const tier = cat().tiers.find((t) => t.key === a.tier);
     if (!tier) refuse(`Unknown tier "${a.tier}". Tiers: ${cat().tiers.map((t) => t.key).join(', ')}.`);
-    if (a.confirmed !== true) refuse('The developer has not confirmed. Explain the setup and ask if they want to start. After they agree, ask how often they want to pause for review, then call again with confirmed true.');
+    if (a.confirmed !== true) refuse('The developer has not confirmed. Explain the setup and ask if they want to start. Once they agree and have chosen how often to pause for review, call again with confirmed true.');
     return ctx.store.transact((tx) => {
       const s = tx.state;
       if (s.tier?.status === 'live') refuse(`Tier ${s.tier.key} is already live, at stage ${s.current_stage}. Call \`stage_next\`.`);

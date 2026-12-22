@@ -229,7 +229,7 @@ function isDeploy(cmd, con) {
 
 function scopeAllows(scope, p) {
   if (isAbsolute(p)) return true; // outside the repository: scope covers the repository only
-  if (BOARD(p) || scope === 'repo') return true;
+  if (BOARD(p) || p === 'product.md' || scope === 'repo') return true;
   if (scope === 'warden') return p === 'warden.md' || p.startsWith('.warden/evidence/') || p.startsWith('.warden/gotchas/') || INSTRUCTION_FILES.includes(p);
   return false;
 }
@@ -276,7 +276,7 @@ function stageGates(n, w) {
   if (n.tool_class === 'write' && live) {
     const scope = catalog().stageByKey.get(state.current_stage)?.write_scope ?? 'repo';
     const p = w.paths.find((x) => !scopeAllows(scope, x));
-    if (p) return deny('scope', `writing ${p}`, `the current stage is ${state.current_stage}, whose write scope is ${scope}`, scope === 'none' ? 'only BOARD.md and board/ are writable now; finish the stage (skill warden-stage)' : 'write only the board, warden.md, .warden/evidence/, .warden/gotchas/ and agent instruction files until the stage completes');
+    if (p) return deny('scope', `writing ${p}`, `the current stage is ${state.current_stage}, whose write scope is ${scope}`, scope === 'none' ? 'only product.md, BOARD.md and board/ are writable now; finish the stage (skill warden-stage)' : 'write only product.md, the board, warden.md, .warden/evidence/, .warden/gotchas/ and agent instruction files until the stage completes');
   }
   // 3.5 deploy
   if (n.tool_class === 'shell' && state?.tier && isDeploy(n.command, con)) {

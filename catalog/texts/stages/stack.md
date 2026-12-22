@@ -1,8 +1,10 @@
-# Stage 2 of 12: stack
+# Step 2 of 12: choosing the tools
 
-**Read:** the product brief (the `interview` checkpoint); manifests and lock files if the repository is not empty.
+Let’s choose tools that fit your app so it’s easier to build and look after.
 
-**Do:** detect the stack from the catalog's detection signals, or choose one. With no preference, propose the mainstream full-stack framework for the language the developer reads; with no language, Next.js with TypeScript. Check that the stack's tools are installed and report them with `capability_report`.
+**Read:** `product.md` for the day-one feature and founder experience; manifests and lock files if the repository is not empty.
+
+**Do:** detect the stack from the catalog's detection signals, or choose one. Use any programming language preference the founder volunteered. Otherwise propose a mainstream framework suited to the idea, with Next.js and TypeScript as the default. Check that the stack's tools are installed and report them with `capability_report`.
 
 **Ask:** the developer to confirm the stack.
 
@@ -10,4 +12,4 @@
 
 **Hand on:** the stack, the run command, the test command and the lint command.
 
-This stage writes nothing but the board. It ends at a developer stop.
+Write only `product.md` and the board. It ends at a developer stop.

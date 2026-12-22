@@ -23,7 +23,7 @@ You can also install Warden in one step.
 /plugin install warden --marketplace theworthcoding/warden
 ```
 
-In an empty project, run `/warden:warden-bootstrap` to get started.
+In an empty project, run `/warden:start` to get started.
 
 ### Codex CLI
 

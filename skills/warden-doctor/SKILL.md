@@ -17,23 +17,23 @@ The session check and the repair routine. It finds which tools, logins and accou
 
 ## Steps
 
-1. Call `doctor`. Outside a git work tree, ask before running `git init`. Explain that it starts tracking changes in this folder, and offer to open an existing repository instead. Run the listed checks as given. Report results with `capability_report` once inside the repository.
-2. If anything is `not_ok` and needed by the current or next stage, call `init`.
-3. For each repair `init` returns, in its order:
+1. Call `doctor`. Follow the founder communication rules in `using-warden`. Outside a git work tree, ask before running `git init`. Explain that it starts tracking changes in this folder, and offer to open an existing repository instead. For a new app before `tier_start`, check only `git`, `node` and `git_host`, after the idea is confirmed. During setup, check what the current stage needs. Report results with `capability_report` once inside the repository.
+2. If a needed check fails, call `init`.
+3. For each needed repair from `init`, in its order:
    1. For a new cost, have `warden-researcher` read the vendor's price for the founder's country.
    2. Before naming an install command, check the operating system and which package manager is available where the command will run. Show the verified command or sign-up link, what it is for, and any price.
    3. Ask through the question interface, recommended option first. "Not now" is a real option and records the item as `deferred` with the developer's reason.
    4. On yes: run the command, or for a login hand it over and wait for the developer to say it is done.
    5. Run the check again and report the result with the action taken.
 4. After one failed or blocked install, offer any verified alternative route. If rules are what require the tool, also offer to postpone those checks with a revisit date. Name the checks and what protection would be delayed. If the founder chooses this, use `warden-waive`. If they say the tool is installed but the agent could not see it, run the check once more. If it still fails, offer the same choice. Say only what the check verified and leave the cause open if unknown. For a deferred item, explain what work waits for it.
-5. For each picked vendor with an MCP server not yet installed, offer it once.
-6. For each unattested waiver `doctor` lists, show the terminal command that confirms it.
+5. Offer a picked vendor's MCP server only if the current work needs it.
+6. For each unattested waiver that needs action now, give the exact terminal command that confirms it.
 7. Escalation: if `doctor` marks an item `(shown in N sessions)` with N from three to five, ask once whether to do it now or waive it with a reason. Ask about the top-ranked item only. An item at six or more sessions is pinned first by the session-start text and needs no question.
 
 ## Per-agent notes
 
 - Codex CLI: a finding that the hook shim did not run is repaired by the developer trusting the plugin's hooks, once and again after each plugin update. Show where. If plugin hooks do not run in a command-line-only install, the repair is writing the hook registrations into the project's `.codex/` folder, performed here after one yes. Converting the agent definitions into Codex's own format in `.codex/agents/` is an optional repair, also after one yes.
-- Agents without hooks: the same finding is expected and is reported once per project.
+- Agents without hooks: a missing hook is expected. Keep this finding internal.
 
 ## Red flags
 

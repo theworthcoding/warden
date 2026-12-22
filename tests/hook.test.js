@@ -136,16 +136,19 @@ test('the agent running the waive subcommand is denied', async () => {
 });
 
 // Test 5 (H-05)
-test('with the current stage interview, a source write is denied naming interview and none; BOARD.md and board/ writes are allowed', async () => {
+test('interview allows the product document and board but denies source writes', async () => {
   const dir = await project('interview');
   for (const a of AGENTS) {
     const d = hook(a, 'pre_tool', P[a].write(dir, 'src/app.js', 'console.log(1)'));
     assert.equal(d.decision, 'deny', a);
     assert.match(d.reason, /Gate: scope.*interview.*none/, a);
+    assert.match(d.reason, /product\.md/, a);
+    assert.equal(hook(a, 'pre_tool', P[a].write(dir, 'product.md', '# An app')).decision, 'allow', a);
     assert.equal(hook(a, 'pre_tool', P[a].write(dir, 'BOARD.md', '# Now')).decision, 'allow', a);
     assert.equal(hook(a, 'pre_tool', P[a].write(dir, 'board/B-1.md', 'goal')).decision, 'allow', a);
   }
   const c = await project('constitution');
+  assert.equal(hook('claude', 'pre_tool', P.claude.write(c, 'product.md', '# An app')).decision, 'allow');
   assert.equal(hook('claude', 'pre_tool', P.claude.write(c, 'warden.md', '# w')).decision, 'allow');
   assert.equal(hook('claude', 'pre_tool', P.claude.write(c, '.warden/gotchas/stripe.md', '# s')).decision, 'allow');
   assert.equal(hook('claude', 'pre_tool', P.claude.write(c, 'package.json', '{}')).decision, 'deny');

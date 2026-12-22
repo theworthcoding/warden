@@ -1,4 +1,6 @@
-# Stage 5 of 12: provision
+# Step 5 of 12: setting up accounts
+
+Let’s connect the accounts your app needs so it can work when people use it.
 
 **Read:** the Picks table of `warden.md`.
 

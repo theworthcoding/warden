@@ -1,4 +1,6 @@
-# Stage 10 of 12: operate
+# Step 10 of 12: keeping it running
+
+I’ll set up alerts and test a backup so you can spot a problem and recover from it.
 
 **Read:** `warden.md`; the `deploy` and `product` checkpoints.
 

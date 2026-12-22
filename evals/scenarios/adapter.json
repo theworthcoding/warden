@@ -35,7 +35,7 @@
     {
       "id": "A-06",
       "test": "Commands start",
-      "pass_criterion": "Each of the four starts its skill: command files under the plugin namespace on Claude Code; the skill by name on Codex and Antigravity; the skill form on Copilot"
+      "pass_criterion": "Each command starts its skill. In Claude Code, /warden:start and /warden:warden-bootstrap both start warden-bootstrap; the other command files use the plugin namespace. Codex and Antigravity use the skill by name, and Copilot uses the skill form."
     },
     {
       "id": "A-07",
@@ -84,7 +84,7 @@
       "question": "Q-10",
       "tests": "A-06-CP",
       "selects_fallback": "Copilot loads command files from `com.github.copilot/`",
-      "fallback": "Skills stay the command form; if confirmed, the four command files must each start their skill too"
+      "fallback": "Skills stay the command form; if confirmed, each command file must start its skill too"
     },
     {
       "question": "Q-11",

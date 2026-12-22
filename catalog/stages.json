@@ -3,7 +3,7 @@
     "key": "interview",
     "instructions": "stage/interview",
     "produces": [
-      "The product brief: the seven answers stored in the checkpoint"
+      "product.md: the founder’s idea and confirmed practical facts"
     ],
     "reports": [
       "question",
@@ -165,7 +165,7 @@
     "key": "product",
     "instructions": "stage/product",
     "produces": [
-      "A product skeleton a customer could sign up to and pay for"
+      "The day-one feature from product.md, with payments if agreed for launch"
     ],
     "reports": [
       "rule id",

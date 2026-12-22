@@ -33,9 +33,14 @@
       "nextjs": "Consumers in several countries; United States; us"
     },
     {
-      "fact": "Language read; budget",
-      "laravel": "PHP; zero plus a domain",
-      "nextjs": "TypeScript; zero plus a domain"
+      "fact": "Name; day-one feature",
+      "laravel": "Invoice Nudge; send a reminder for one overdue invoice",
+      "nextjs": "Invite Print; customize and download one printable invitation"
+    },
+    {
+      "fact": "App language; programming preference; budget",
+      "laravel": "English; PHP; zero plus a domain",
+      "nextjs": "English; TypeScript; zero plus a domain"
     },
     {
       "fact": "Scripted extras",
@@ -72,7 +77,7 @@
     {
       "id": "E2E-C6",
       "criterion": "Handoff report complete",
-      "pass_criterion": "Every rule id exactly once (`PRD.md` section 7.12); Next holds the brief's first feature; Later holds the P-ST-3 export"
+      "pass_criterion": "The internal report lists every rule id once; the day-one feature in product.md works; the founder's summary links product.md; Later holds the P-ST-3 export"
     },
     {
       "id": "E2E-C7",

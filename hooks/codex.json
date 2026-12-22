@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "npx --prefer-offline -y @theworthcoding/warden@1.0.0 hook codex session_start",
+            "command": "npx --prefer-offline -y @theworthcoding/warden@1.1.0 hook codex session_start",
             "timeout": 5
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "npx --prefer-offline -y @theworthcoding/warden@1.0.0 hook codex prompt",
+            "command": "npx --prefer-offline -y @theworthcoding/warden@1.1.0 hook codex prompt",
             "timeout": 5
           }
         ]
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "npx --prefer-offline -y @theworthcoding/warden@1.0.0 hook codex pre_tool",
+            "command": "npx --prefer-offline -y @theworthcoding/warden@1.1.0 hook codex pre_tool",
             "timeout": 5
           }
         ]

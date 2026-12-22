@@ -1,6 +1,8 @@
-# Stage 7 of 12: deploy
+# Step 7 of 12: putting it online
 
-**Read:** `warden.md`; the `foundation` checkpoint.
+I’ll put your app online so it can open at a web address.
+
+**Read:** `warden.md`; the `foundation` checkpoint; the confirmed domain in `product.md`.
 
 **Do:** create the production project on the picked host with the app, its worker and its database. Store secrets in the host's secret store. Point the domain. Wire the pipeline, the migration step, the release tag and the nightly backup job.
 

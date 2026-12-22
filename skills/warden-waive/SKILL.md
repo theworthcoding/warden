@@ -18,13 +18,13 @@ How a rule is skipped on purpose. The developer decides and writes the reason. T
 
 ## Steps
 
-1. Name the rule or domain by id. Show its intent and its "why" in two lines, and the fallback pick if one would satisfy it more cheaply.
-2. Ask what the developer wants: do the rule, or waive it.
+1. Follow `using-warden` for founder wording. Explain what the check protects and any simpler way to do it.
+2. Ask whether to do the check or skip it. For a postponement, agree on the date in its own message and say “skip this for now and remind you on <date>.”
 3. To waive, give the exact way:
    - With hooks active: the developer types, as the whole of their own message, `warden waive <id>: <reason>` (the id is a rule id or domain key; the reason is at least 15 characters and three words), or runs `warden waive <id> "<reason>" [--revisit YYYY-MM-DD]` in their own terminal (`npx @theworthcoding/warden waive ...` where `warden` is not on the path). A typed line is a grant for that id, good for 24 hours and one use.
    - Without hooks, or where the agent's prompt event does not deliver the typed text: the developer runs the `waive` subcommand in their own terminal with the id and the reason.
-4. For a postponement, agree on the revisit date before recording it. Call `waiver_record` with `target`, the developer's `reason` (at least 15 characters and three words), and `revisit` (YYYY-MM-DD) when agreed. If the server refuses without the developer's approval, explain what to type as their own message or run in their terminal. A terminal waive needs no `waiver_record` call.
-5. Show the row the server appended to the Waivers table in `warden.md` (none yet if `warden.md` does not exist; the waiver then lives in state alone).
+4. Call `waiver_record` with `target`, the developer's `reason` (at least 15 characters and three words), and `revisit` (YYYY-MM-DD) when agreed. If the server refuses without the developer's approval, give the exact line they need to type or run. A terminal waive needs no `waiver_record` call.
+5. Confirm in plain words which check was skipped and when it will come up again, if a date was agreed.
 6. If the developer names an event that should bring the decision back, record it with `owed_update` (`add`, `text`, `who`, `trigger`).
 
 Where no hook is active, a MUST waiver without a grant is stored as unattested and listed by `doctor` until the developer confirms it with the `waive` subcommand.

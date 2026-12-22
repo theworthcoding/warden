@@ -3,14 +3,14 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "npx --prefer-offline -y @theworthcoding/warden@1.0.0 hook antigravity session_start",
+        "command": "npx --prefer-offline -y @theworthcoding/warden@1.1.0 hook antigravity session_start",
         "timeout": 5
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
-        "command": "npx --prefer-offline -y @theworthcoding/warden@1.0.0 hook antigravity prompt",
+        "command": "npx --prefer-offline -y @theworthcoding/warden@1.1.0 hook antigravity prompt",
         "timeout": 5
       }
     ],
@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "npx --prefer-offline -y @theworthcoding/warden@1.0.0 hook antigravity pre_tool",
+            "command": "npx --prefer-offline -y @theworthcoding/warden@1.1.0 hook antigravity pre_tool",
             "timeout": 5
           }
         ]

@@ -15,7 +15,13 @@ const words = (s) => s.split(/\s+/).filter(Boolean).length;
 const SKILLS = ['using-warden', 'warden-bootstrap', 'warden-stage', 'warden-prove', 'warden-doctor', 'warden-waive', 'warden-adapt', 'warden-board', 'warden-baseline'];
 const AGENTS = ['warden-ceo', 'warden-cto', 'warden-security', 'warden-seo', 'warden-support', 'warden-researcher', 'warden-verifier'];
 const ROLES = ['warden-ceo', 'warden-cto', 'warden-security', 'warden-seo', 'warden-support'];
-const COMMANDS = ['warden-bootstrap', 'warden-doctor', 'warden-waive', 'warden-board'];
+const COMMANDS = {
+  start: 'warden-bootstrap',
+  'warden-bootstrap': 'warden-bootstrap',
+  'warden-doctor': 'warden-doctor',
+  'warden-waive': 'warden-waive',
+  'warden-board': 'warden-board',
+};
 
 function frontmatter(text) {
   const m = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
@@ -71,6 +77,38 @@ test('the using-warden short form: six rules, doctor first', () => {
   assert.equal(rules.length, 6);
   assert.match(rules[0], /`doctor`/);
   assert.ok(words(rules.join(' ')) < 150);
+});
+
+test('bootstrap asks the app name before machine checks, pace or starting the tier', () => {
+  const steps = read('skills/warden-bootstrap/SKILL.md').split('## Steps\n')[1]?.split('\n## ')[0];
+  assert.ok(steps, 'bootstrap steps');
+  const name = steps.search(/what is (?:your|the) app called/i);
+  assert.ok(name >= 0, 'asks the founder for the app name');
+  for (const next of [/\bgit\b/, /\bpace\b/, /\btier_start\b/]) {
+    assert.ok(steps.search(next) > name, `${next} comes after the app name`);
+  }
+});
+
+test('interview collects the idea before payments, one question per message', () => {
+  const interview = read('catalog/texts/stages/interview.md');
+  const name = interview.search(/\bname\b/i);
+  const payment = interview.search(/\bpay\w*/i);
+  assert.ok(name >= 0 && payment > name, 'app name comes before payments');
+  assert.match(interview, /one question per message/i);
+  assert.match(interview, /already answered/i);
+  assert.match(interview, /day one/i);
+  assert.match(interview, /once confirmed, create `product\.md`/i);
+  assert.match(interview, /raw checkpoint lines/i);
+});
+
+test('every stage starts with a founder-facing step heading and plain introduction', () => {
+  const stages = json('catalog/stages.json');
+  stages.forEach(({ key }, index) => {
+    const [heading, blank, intro] = read(`catalog/texts/stages/${key}.md`).split('\n');
+    assert.ok(heading.startsWith(`# Step ${index + 1} of ${stages.length}: `), key);
+    assert.equal(blank, '', key);
+    assert.match(intro, /^[A-Z].+\.$/, key);
+  });
 });
 
 test('AGENTS.md block is marked, starts with the doctor-first rule and stays under 150 words', () => {
@@ -211,13 +249,14 @@ test('researcher brief: finding fields and the unknown path; fast model', () => 
   assert.equal(frontmatter(read('agents/warden-researcher.md')).fields.model, undefined); // Antigravity rejects the tier name haiku, so the agent inherits the session model
 });
 
-test('four commands, each starts its skill and nothing more; waive says its arguments never count as a waiver line', () => {
-  assert.deepEqual(list('commands').sort(), COMMANDS.map((c) => `${c}.md`).sort());
-  for (const c of COMMANDS) {
-    const { fields, body } = frontmatter(read(`commands/${c}.md`));
+test('each command starts its skill; start and bootstrap are aliases', () => {
+  assert.deepEqual(list('commands').sort(), Object.keys(COMMANDS).map((c) => `${c}.md`).sort());
+  for (const [command, skill] of Object.entries(COMMANDS)) {
+    const { fields, body } = frontmatter(read(`commands/${command}.md`));
     assert.ok(fields.description);
-    assert.ok(body.includes(`Use the \`${c}\` skill now.`), c);
+    assert.ok(body.includes(`Use the \`${skill}\` skill now.`), command);
   }
+  assert.equal(read('commands/start.md'), read('commands/warden-bootstrap.md'));
   assert.match(read('commands/warden-waive.md'), /never count as the developer's waiver line/);
 });
 

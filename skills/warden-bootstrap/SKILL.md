@@ -5,26 +5,22 @@ description: Use when the developer starts a new app or SaaS, asks to set up, bo
 
 # Warden bootstrap
 
-Decides whether the bootstrap tier fits, recommends it, confirms the pace and starts it. It does no baseline work.
+Collects the founder's idea and starts or resumes first-time app setup. Follow the founder communication rules in `using-warden`.
 
 ## Hard gate
 
-Do not run a scaffold command, an install, a file write or an account request here. All of that belongs to a served stage. Work done before `tier_start` has no stage, no write scope and no evidence.
+Before `tier_start`, write no project files, including `product.md`, and do no setup work beyond the required machine checks, approved repairs for those checks, and reporting their results. In particular, do not create app files, plan accounts for later steps or install their tools. Asking questions is allowed.
 
 ## Steps
 
-1. Call `state`.
-   - A tier is live: say where it stands in one line and use `warden-stage`.
-   - The tier is complete: show the owed list and the board's Next list, then stop.
-2. Judge whether the repository is new: empty, or a framework scaffold with no product feature. Read only the top-level file list and manifests, never source contents.
-   - It holds product code: say that this version covers new apps and that the audit entry point is on the roadmap. Ask whether to run the bootstrap anyway, treating the existing code as the scaffold, with a real decline option. Recommend against it when there is production traffic.
-3. `tier_start` refuses unless `git`, `node` and `git_host` are reported `ok` (and, like every tool but `doctor` and `init`, outside a git work tree). If `doctor` has findings for them, or they were never reported, use `warden-doctor` first.
-4. Explain first-time app setup in one or two sentences. Mention the twelve parts, seven points that need the founder, accounts they will need to create and when the app goes online. Ask whether to start.
-5. Once they agree, ask how often to pause so they can review. Recommend pausing only for decisions and blockers, with pausing after each part as the other option. An optional pace word from the command preselects an option. The developer still confirms.
-6. Call `tier_start` with `tier` `bootstrap`, the `pace` (`autonomous` or `step`) and `confirmed` true, only after the developer confirmed both. It refuses without `confirmed`, and when a tier is already live or complete.
-7. Use `warden-stage`.
-
-If the developer asks something else while the pace question is open, answer it, then ask the pace again.
+1. Silently check for an existing Warden setup. If one is live, resume with `warden-stage`. If complete, show the outstanding work in plain words and stop. In a new folder go straight to the idea, even if the folder is not yet ready to track changes.
+2. Start with “I’ll help you turn your idea into an app people can use.” Then ask “What is your app called?” Accept a working name or “no name yet.” Ask in free text. In the next message, ask “What will your app do, and who is it for?” Invite a sentence or two in free text. Use any answers the founder already gave.
+3. Repeat the name and the idea in two plain lines, then ask “Did I get that right?” Resolve corrections before asking anything about setup.
+4. Ask once, “Have you built and launched an app before?” Accept “never,” “a little,” or “yes, I’m a developer,” or their own words. Keep the answer for the interview to write under “Who is building it” in `product.md`.
+5. Read the top-level file list and manifests to see whether this is a new app. If it already has product code, explain that this setup is designed for new apps and recommend declining if people already use this one. Briefly explain the plan to work from the idea through launch. Ask if the founder wants to go ahead. If they decline, stop.
+6. Use `doctor` and, if needed, `warden-doctor` for only the three requirements of `tier_start`: `git`, `node` and `git_host`. Ask before `git init`, explaining that it lets the folder track changes. Confirm any required install or sign-in separately. Wait for the stage that needs any other tool, including gitleaks and browsers. Keep machine findings internal unless the founder needs to act.
+7. Use the pace from the command if supplied. Otherwise ask “Should I stop after each part so you can look, or only when I need a decision from you?” Map the answer to `step` or `autonomous` respectively. The chosen command argument counts as the answer to this question.
+8. Call `tier_start` with `tier` `bootstrap`, the selected pace and `confirmed` true after the founder has agreed to start. Use `warden-stage` and carry over the confirmed idea, experience and any other answers from this conversation.
 
 ## Red flags
 
@@ -33,7 +29,7 @@ If the developer asks something else while the pace question is open, answer it,
 | "They only want a quick prototype, I will skip the heavy parts" | Say what the tier costs and let them decline it. A partial bootstrap is not offered |
 | "I will scaffold first so they see something" | The scaffold is stage 4 and comes within the first session anyway |
 | "They did not answer the pace question, autonomous is the default" | No answer means no tier yet |
-| "The deadline is close, I will start the framework generator now" | Nothing is written before `tier_start`. Offer the tier or a decline |
+| "The deadline is close, I will start the framework generator now" | Project files wait for `tier_start`. Offer the setup or a decline |
 | "The code already exists, so I will just run it over that" | That is the product-code branch. Ask, with a decline |
 
-Terminal state: the tier is live with `interview` current; or the developer declined and no tier exists (say once that the `warden-bootstrap` command starts it later). Next: `warden-stage` when live.
+Terminal state: the tier is live with `interview` current, or the founder declined and no tier exists (say once that `/warden:start` starts it later). Next: `warden-stage` when live.

@@ -1,4 +1,6 @@
-# Stage 11 of 12: verify
+# Step 11 of 12: checking everything
+
+I’ll run the important checks again so you know what’s ready to launch.
 
 **Read:** this stage receives no checkpoint from any earlier stage.
 
